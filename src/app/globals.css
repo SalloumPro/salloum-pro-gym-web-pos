@@ -1,0 +1,579 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+@custom-variant collapsed (&:where([data-sidebar="collapsed"], [data-sidebar="collapsed"] *));
+
+/* ---------- Light theme (also the print palette) ---------- */
+:root {
+  color-scheme: light;
+  --background: #f2f5fb;
+  --foreground: #0b1020;
+  --ink: #0b1020;
+  --ink-muted: #4a5568;
+  --ink-faint: #8a94a8;
+  --surface: #ffffff;
+  --surface-2: #f1f4fa;
+  --surface-3: #e4e9f3;
+  --line: #dde3ee;
+  --brand: #1f5cff;
+  --brand-strong: #0b42d9;
+  --brand-soft: rgba(31, 92, 255, 0.12);
+  --accent: #06b6d4;
+  --accent-soft: rgba(6, 182, 212, 0.14);
+  --sidebar: rgba(255, 255, 255, 0.78);
+  --success: #0f8a5f;
+  --success-soft: rgba(16, 185, 129, 0.12);
+  --warning: #b26a00;
+  --warning-soft: rgba(245, 158, 11, 0.14);
+  --danger: #e11d48;
+  --danger-soft: rgba(244, 63, 94, 0.12);
+  --glass: rgba(255, 255, 255, 0.72);
+  --glass-line: rgba(15, 23, 42, 0.08);
+  --glow: rgba(31, 92, 255, 0.28);
+  --grid-line: rgba(15, 23, 42, 0.045);
+  --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04), 0 10px 30px -18px rgba(15, 23, 42, 0.18);
+  --shadow-pop: 0 24px 60px -20px rgba(15, 23, 42, 0.28);
+  --gradient-brand: linear-gradient(135deg, #1f5cff 0%, #3b82f6 45%, #06b6d4 100%);
+}
+
+/* ---------- Dark theme (screen only — print always uses the light palette) ---------- */
+@media screen {
+  [data-theme="dark"] {
+    color-scheme: dark;
+    --background: #050814;
+    --foreground: #e8edf7;
+    --ink: #e8edf7;
+    --ink-muted: #9aa6bf;
+    --ink-faint: #627090;
+    --surface: #0b1222;
+    --surface-2: #111a2e;
+    --surface-3: #18233c;
+    --line: #1d2942;
+    --brand: #3b7bff;
+    --brand-strong: #6195ff;
+    --brand-soft: rgba(59, 123, 255, 0.18);
+    --accent: #22d3ee;
+    --accent-soft: rgba(34, 211, 238, 0.14);
+    --sidebar: rgba(8, 13, 26, 0.72);
+    --success: #34d399;
+    --success-soft: rgba(52, 211, 153, 0.14);
+    --warning: #fbbf24;
+    --warning-soft: rgba(251, 191, 36, 0.14);
+    --danger: #fb7185;
+    --danger-soft: rgba(251, 113, 133, 0.14);
+    --glass: rgba(10, 16, 32, 0.62);
+    --glass-line: rgba(148, 163, 184, 0.12);
+    --glow: rgba(59, 123, 255, 0.45);
+    --grid-line: rgba(148, 163, 184, 0.06);
+    --shadow-card: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 18px 40px -24px rgba(0, 0, 0, 0.8);
+    --shadow-pop: 0 30px 80px -20px rgba(0, 0, 0, 0.75), 0 0 0 1px rgba(148, 163, 184, 0.1);
+    --gradient-brand: linear-gradient(135deg, #2f6bff 0%, #3b82f6 40%, #22d3ee 100%);
+
+    /* Status palette remap so existing alerts/badges read well on dark surfaces */
+    --color-emerald-50: rgba(52, 211, 153, 0.12);
+    --color-emerald-100: rgba(52, 211, 153, 0.16);
+    --color-emerald-200: rgba(52, 211, 153, 0.28);
+    --color-emerald-300: rgba(52, 211, 153, 0.4);
+    --color-emerald-600: #34d399;
+    --color-emerald-700: #6ee7b7;
+    --color-green-100: rgba(74, 222, 128, 0.16);
+    --color-green-300: rgba(74, 222, 128, 0.4);
+    --color-green-800: #86efac;
+    --color-green-950: #dcfce7;
+    --color-rose-50: rgba(251, 113, 133, 0.12);
+    --color-rose-200: rgba(251, 113, 133, 0.28);
+    --color-rose-300: rgba(251, 113, 133, 0.45);
+    --color-rose-600: #fb7185;
+    --color-rose-700: #fda4af;
+    --color-red-50: rgba(248, 113, 113, 0.12);
+    --color-red-200: rgba(248, 113, 113, 0.2);
+    --color-red-300: rgba(248, 113, 113, 0.42);
+    --color-red-500: #f87171;
+    --color-red-600: #f87171;
+    --color-red-700: #fca5a5;
+    --color-red-800: #fca5a5;
+    --color-red-950: #fee2e2;
+    --color-yellow-100: rgba(250, 204, 21, 0.14);
+    --color-yellow-300: rgba(250, 204, 21, 0.4);
+    --color-yellow-800: #fde047;
+    --color-yellow-950: #fef9c3;
+  }
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-body);
+  --font-mono: var(--font-geist-mono);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+/* Compact UI: Tailwind sizes are rem-based, so this scales type and spacing together.
+   Phones keep 16px so inputs don't trigger iOS zoom; print keeps 16px. */
+@media screen and (min-width: 640px) {
+  html {
+    font-size: 14px;
+  }
+}
+
+@media screen and (min-width: 1800px) {
+  html {
+    font-size: 15px;
+  }
+}
+
+html,
+body {
+  max-width: 100%;
+  overflow-x: clip;
+}
+
+body {
+  min-height: 100dvh;
+  background-color: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-body), "Segoe UI", sans-serif;
+}
+
+@media screen {
+  body {
+    background-image:
+      radial-gradient(1100px 620px at 8% -12%, var(--brand-soft), transparent 60%),
+      radial-gradient(900px 520px at 105% -5%, var(--accent-soft), transparent 60%),
+      radial-gradient(800px 600px at 50% 120%, var(--brand-soft), transparent 65%);
+    background-attachment: fixed;
+  }
+
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background-image:
+      linear-gradient(var(--grid-line) 1px, transparent 1px),
+      linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
+    background-size: 44px 44px;
+    mask-image: radial-gradient(ellipse 80% 60% at 50% 0%, #000 30%, transparent 80%);
+  }
+}
+
+::selection {
+  background: var(--brand-soft);
+  color: var(--ink);
+}
+
+:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: none;
+}
+
+input[type="checkbox"],
+input[type="radio"] {
+  accent-color: var(--brand);
+}
+
+img,
+svg,
+video,
+canvas {
+  max-width: 100%;
+  height: auto;
+}
+
+input,
+button,
+textarea,
+select {
+  font: inherit;
+  max-width: 100%;
+}
+
+/* Scrollbars */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--surface-3) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: var(--surface-3);
+  border-radius: 999px;
+  border: 3px solid transparent;
+  background-clip: content-box;
+}
+
+/* ---------- Design utilities ---------- */
+.glass {
+  background: var(--glass);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  backdrop-filter: blur(18px) saturate(140%);
+}
+
+.text-gradient {
+  background: var(--gradient-brand);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.bg-gradient-brand {
+  background-image: var(--gradient-brand);
+}
+
+.shadow-glow {
+  box-shadow: 0 10px 30px -10px var(--glow);
+}
+
+.shadow-pop {
+  box-shadow: var(--shadow-pop);
+}
+
+/* Cards: any bordered surface panel inside the app gets depth automatically */
+@media screen {
+  main [class*="bg-[var(--surface)]"][class*="border"] {
+    box-shadow: var(--shadow-card);
+  }
+
+  [data-theme="dark"] main [class*="bg-[var(--surface)]"][class*="border"] {
+    background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.025), transparent 40%);
+  }
+}
+
+/* Subscription status rows: tint user-chosen colors on dark surfaces.
+   Lives in the utilities layer so it outranks the row's layered !important text color. */
+@layer utilities {
+@media screen {
+  [data-theme="dark"] tr[class*="--sub-color-expired"] {
+    background-color: color-mix(in srgb, var(--sub-color-expired, #fecaca) 20%, var(--surface)) !important;
+    box-shadow: inset 3px 0 0 var(--sub-color-expired, #fecaca);
+  }
+  [data-theme="dark"] tr[class*="--sub-color-near"] {
+    background-color: color-mix(in srgb, var(--sub-color-near, #fef9c3) 18%, var(--surface)) !important;
+    box-shadow: inset 3px 0 0 var(--sub-color-near, #fef9c3);
+  }
+  [data-theme="dark"] tr[class*="--sub-color-unsubscribed"] {
+    background-color: color-mix(in srgb, var(--sub-color-unsubscribed, #e5e7eb) 10%, var(--surface)) !important;
+    box-shadow: inset 3px 0 0 var(--sub-color-unsubscribed, #e5e7eb);
+  }
+  [data-theme="dark"] tr[class*="--sub-color-subscribed"] {
+    background-color: color-mix(in srgb, var(--sub-color-subscribed, #dcfce7) 14%, var(--surface)) !important;
+    box-shadow: inset 3px 0 0 var(--sub-color-subscribed, #dcfce7);
+  }
+  [data-theme="dark"] tr[class*="--sub-color"] td {
+    color: var(--ink) !important;
+  }
+  [data-theme="dark"] tr[class*="--sub-color"]:hover {
+    filter: brightness(1.15);
+  }
+}
+}
+
+/* Theme toggle icons are CSS-driven so server and client markup always match */
+[data-theme="dark"] .theme-icon-light,
+:root:not([data-theme="dark"]) .theme-icon-dark {
+  display: none;
+}
+
+/* Motion */
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes float-orb {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(3%, -4%, 0) scale(1.06);
+  }
+}
+
+@keyframes pulse-ring {
+  0% {
+    box-shadow: 0 0 0 0 var(--glow);
+  }
+  100% {
+    box-shadow: 0 0 0 14px transparent;
+  }
+}
+
+@keyframes scan {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+
+.animate-rise {
+  animation: rise-in 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.animate-orb {
+  animation: float-orb 14s ease-in-out infinite;
+}
+
+.animate-pulse-ring {
+  animation: pulse-ring 2.4s ease-out infinite;
+}
+
+.animate-scan {
+  animation: scan 3.2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-rise,
+  .animate-orb,
+  .animate-pulse-ring,
+  .animate-scan {
+    animation: none !important;
+  }
+}
+
+/* Report clarity: square table frames + +2px type */
+.report-print-document {
+  font-size: 16px;
+  line-height: 1.4;
+}
+
+.report-print-document .rounded,
+.report-print-document .rounded-md,
+.report-print-document .rounded-lg,
+.report-print-document .rounded-xl,
+.report-print-document .rounded-2xl,
+.report-print-document .rounded-full,
+.report-print-document .sm\:rounded-2xl,
+.report-print-document [class*="rounded-"] {
+  border-radius: 0 !important;
+}
+
+.report-print-document table {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0 !important;
+  table-layout: fixed;
+  border-collapse: collapse;
+  border-radius: 0 !important;
+  font-size: 16px;
+}
+
+.report-print-document th,
+.report-print-document td {
+  border-radius: 0 !important;
+  vertical-align: middle;
+  white-space: normal !important;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.report-print-document thead,
+.report-print-document th {
+  font-size: 14px;
+}
+
+.report-print-document .text-\[10px\] {
+  font-size: 12px !important;
+}
+
+.report-print-document .text-\[11px\] {
+  font-size: 13px !important;
+}
+
+.report-print-document .text-xs {
+  font-size: 14px !important;
+}
+
+.report-print-document .text-sm {
+  font-size: 16px !important;
+}
+
+.report-print-document .text-base {
+  font-size: 18px !important;
+}
+
+.report-print-document .text-lg {
+  font-size: 20px !important;
+}
+
+.report-print-document .text-xl,
+.report-print-document .sm\:text-xl {
+  font-size: 22px !important;
+}
+
+.report-print-document .text-2xl {
+  font-size: 26px !important;
+}
+
+.report-print-document .text-3xl,
+.report-print-document .sm\:text-3xl {
+  font-size: 32px !important;
+}
+
+.report-print-document .report-analysis-table td {
+  font-size: 20px !important;
+}
+
+@media print {
+  body {
+    background: white !important;
+  }
+
+  .no-print,
+  aside,
+  header:not(.report-print-header),
+  nav {
+    display: none !important;
+  }
+
+  main {
+    padding: 0 !important;
+    max-width: none !important;
+  }
+
+  main [class*="bg-[var(--surface)]"] {
+    box-shadow: none !important;
+    background-image: none !important;
+  }
+
+  .print-only {
+    display: block !important;
+  }
+
+  .report-print-header {
+    display: block !important;
+  }
+
+  .report-print-document {
+    padding-bottom: 2.75rem;
+  }
+
+  .report-print-document .overflow-x-auto,
+  .report-print-document .overflow-hidden {
+    overflow: visible !important;
+  }
+
+  .report-print-document table {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+  }
+
+  .report-print-document table.min-w-\[640px\],
+  .report-print-document .min-w-\[640px\] {
+    min-width: 0 !important;
+  }
+
+  .report-print-document th,
+  .report-print-document td {
+    padding: 0.35rem 0.4rem !important;
+    white-space: normal !important;
+  }
+
+  .report-analysis-table th,
+  .report-analysis-table td {
+    text-align: center !important;
+    vertical-align: middle !important;
+  }
+
+  .customer-profile-template {
+    break-inside: avoid;
+  }
+
+  .customer-profile-template .grid {
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 0.75rem !important;
+  }
+
+  .report-print-footer {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    display: block !important;
+    width: 100%;
+    border-top: 1px solid rgba(0, 0, 0, 0.2);
+    padding: 0.5rem 0 0;
+    text-align: center;
+    background: white;
+  }
+
+  @page {
+    margin: 12mm 10mm 16mm;
+  }
+}
+
+.print-only {
+  display: none;
+}
+
+/* Used by Export PDF capture — show print chrome without print dialog */
+body.exporting-pdf .print-only,
+body.exporting-pdf .report-print-header,
+body.exporting-pdf .report-print-footer {
+  display: block !important;
+}
+
+body.exporting-pdf .report-print-document {
+  background: white;
+}
+
+body.exporting-pdf .report-print-document .overflow-x-auto,
+body.exporting-pdf .report-print-document .overflow-hidden {
+  overflow: visible !important;
+}
+
+body.exporting-pdf .report-print-document table {
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+}
+
+body.exporting-pdf .report-print-document th,
+body.exporting-pdf .report-print-document td {
+  padding: 0.35rem 0.4rem !important;
+  white-space: normal !important;
+}
+
+body.exporting-pdf .report-print-footer {
+  position: static !important;
+  margin-top: 1rem;
+  border-top: 1px solid rgba(0, 0, 0, 0.2);
+  padding-top: 0.5rem;
+  text-align: center;
+  background: white;
+}
+
+body.exporting-pdf .customer-profile-template .grid {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 0.75rem !important;
+}
