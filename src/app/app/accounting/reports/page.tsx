@@ -7,7 +7,8 @@ import { ReportPrintShell } from "@/components/report-print-chrome";
 import { IconArrowLeft } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { prisma } from "@/lib/prisma";
-import { requireSession } from "@/lib/session";
+import { requirePermission, requireSession } from "@/lib/session";
+import { PERMISSIONS } from "@/lib/permissions";
 import { formatDate, formatDateTime, formatPaymentMethod, money } from "@/lib/format";
 import {
   getStoreReportBranding,
@@ -29,9 +30,9 @@ function toneOf(value: number): "positive" | "negative" | undefined {
 }
 
 const REPORT_TYPES = [
-  { id: "receipts", label: "Receipts" },
-  { id: "purchases", label: "Purchases" },
-  { id: "suppliers", label: "Suppliers" },
+  { id: "receipts", label: "Receipts", permission: PERMISSIONS.receiptsData },
+  { id: "purchases", label: "Purchases", permission: PERMISSIONS.addPurchases },
+  { id: "suppliers", label: "Suppliers", permission: PERMISSIONS.suppliersData },
 ] as const;
 
 type ReportType = (typeof REPORT_TYPES)[number]["id"];
@@ -57,6 +58,7 @@ export default async function AccountingReportsPage({
   const accountId = session.user.accountId;
   const sp = await searchParams;
   const type: ReportType = isReportType(sp.type) ? sp.type : "receipts";
+  await requirePermission(REPORT_TYPES.find((t) => t.id === type)!.permission);
   const payment = sp.payment ?? "all";
   const active = sp.active ?? "all";
   const receiptFilter = normalizeReceiptsFilter(sp);

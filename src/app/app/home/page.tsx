@@ -2,7 +2,8 @@ import { PageHeader } from "@/components/page-header";
 import { PosCart } from "@/components/pos-cart";
 import { getAccountFeatures } from "@/lib/account-features";
 import { prisma } from "@/lib/prisma";
-import { requireSession } from "@/lib/session";
+import { canAccess, requireSession } from "@/lib/session";
+import { PERMISSIONS } from "@/lib/permissions";
 
 const RECEIPT_LIMITS = new Set([10, 20, 30, 50, 100]);
 
@@ -20,36 +21,49 @@ export default async function HomePage({
 
   const features = await getAccountFeatures(accountId);
   const nearExpiryDays = features.nearExpiryDays;
+  const canViewRecentReceipts = canAccess(session, PERMISSIONS.recentReceipts);
+  const canViewExpiring = canAccess(session, PERMISSIONS.expiringMemberships);
+  const canAddAttendance = canAccess(session, PERMISSIONS.attendanceData);
 
   const [recentSales, expiring, customers, items, services, subscriptions, editingInvoice] =
     await Promise.all([
-      prisma.salesInvoice.findMany({
-        where: {
-          accountId,
-          isDeleted: false,
-          paymentMethod: { in: ["CASH", "CREDIT", "WISH", "OTHER"] },
-        },
-        orderBy: { invoiceDate: "desc" },
-        take: receiptLimit,
-        include: { customer: true },
-      }),
-      prisma.customer.findMany({
-        where: {
-          accountId,
-          isDeleted: false,
-          isActive: true,
-          subscriptionExpiryDate: {
-            lte: new Date(Date.now() + nearExpiryDays * 24 * 60 * 60 * 1000),
-            gte: new Date(),
-          },
-        },
-        orderBy: { subscriptionExpiryDate: "asc" },
-        take: 50,
-      }),
+      canViewRecentReceipts
+        ? prisma.salesInvoice.findMany({
+            where: {
+              accountId,
+              isDeleted: false,
+              paymentMethod: { in: ["CASH", "CREDIT", "WISH", "OTHER"] },
+            },
+            orderBy: { invoiceDate: "desc" },
+            take: receiptLimit,
+            include: { customer: true },
+          })
+        : Promise.resolve([]),
+      canViewExpiring
+        ? prisma.customer.findMany({
+            where: {
+              accountId,
+              isDeleted: false,
+              isActive: true,
+              subscriptionExpiryDate: {
+                lte: new Date(Date.now() + nearExpiryDays * 24 * 60 * 60 * 1000),
+                gte: new Date(),
+              },
+            },
+            orderBy: { subscriptionExpiryDate: "asc" },
+            take: 50,
+          })
+        : Promise.resolve([]),
       prisma.customer.findMany({
         where: { accountId, isDeleted: false, isActive: true },
         orderBy: { name: "asc" },
-        select: { id: true, name: true, code: true },
+        select: {
+          id: true,
+          name: true,
+          code: true,
+          subscriptionName: true,
+          subscriptionSessionsLeft: true,
+        },
       }),
       prisma.item.findMany({
         where: { accountId, isDeleted: false, isActive: true },
@@ -81,6 +95,8 @@ export default async function HomePage({
           code: true,
           durationDays: true,
           durationUnit: true,
+          planType: true,
+          sessionsCount: true,
         },
       }),
       receiptId
@@ -132,7 +148,17 @@ export default async function HomePage({
 
       <div className="space-y-4 sm:space-y-6">
         <PosCart
-          customers={customers}
+          customers={customers.map((c) => ({ id: c.id, name: c.name, code: c.code }))}
+          attendanceCustomers={customers.map((c) => ({
+            id: c.id,
+            name: c.name,
+            code: c.code,
+            planLabel: c.subscriptionName
+              ? c.subscriptionSessionsLeft != null
+                ? `${c.subscriptionName} · ${c.subscriptionSessionsLeft} left`
+                : c.subscriptionName
+              : null,
+          }))}
           items={items.map((i) => ({
             id: i.id,
             name: i.name,
@@ -159,6 +185,8 @@ export default async function HomePage({
             code: s.code,
             durationDays: s.durationDays,
             durationUnit: s.durationUnit,
+            planType: s.planType,
+            sessionsCount: s.sessionsCount,
           }))}
           recentReceipts={recentSales.map((sale) => ({
             id: sale.id,
@@ -177,6 +205,11 @@ export default async function HomePage({
             subscriptionExpiryDate: c.subscriptionExpiryDate?.toISOString() ?? null,
           }))}
           nearExpiryDays={nearExpiryDays}
+          canViewRecentReceipts={canViewRecentReceipts}
+          canViewExpiring={canViewExpiring}
+          canAddAttendance={canAddAttendance}
+          canAddCustomer={canAccess(session, PERMISSIONS.addCustomer)}
+          canDoCredit={canAccess(session, PERMISSIONS.doDebts)}
           editingReceipt={editingReceipt}
           defaultTab={
             features.homeDefaultTab === "items"

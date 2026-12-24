@@ -5,10 +5,11 @@ import { DataTable, Td, Tr } from "@/components/data-table";
 import { SummaryStrip } from "@/components/summary-strip";
 import { IconArrowLeft, IconReport } from "@/components/icons";
 import { Button } from "@/components/ui/button";
-import { Input, Label, Select } from "@/components/ui/input";
+import { Input, Label } from "@/components/ui/input";
 import { CategoryCombobox } from "@/components/category-combobox";
 import { DetailsCard } from "@/components/details-card";
 import { SubscriptionEditForm } from "@/components/subscription-edit-form";
+import { PlanTermsFields } from "@/components/plan-terms-fields";
 import { SelectableSalesReceipts } from "@/components/selectable-sales-receipts";
 import { DeleteSubscriptionButton } from "../delete-subscription-button";
 import { getAccountFeatures } from "@/lib/account-features";
@@ -18,6 +19,7 @@ import { PERMISSIONS } from "@/lib/permissions";
 import { getSubscriptionCategoryNames } from "@/lib/subscription-categories";
 import {
   formatDate,
+  hasLiveMembership,
   money,
   subscriptionStatusRowClass,
 } from "@/lib/format";
@@ -81,25 +83,25 @@ export default async function SubscriptionDetailPage({
   );
 
   const customers = plan.customersCurrent;
-  const subscribedCount = customers.filter(
-    (c) =>
-      !c.isUnsubscribed &&
-      c.subscriptionExpiryDate != null &&
-      c.subscriptionExpiryDate >= now,
-  ).length;
-  const nearExpiryCount = customers.filter(
-    (c) =>
-      !c.isUnsubscribed &&
-      c.subscriptionExpiryDate != null &&
-      c.subscriptionExpiryDate >= now &&
-      c.subscriptionExpiryDate <= nearExpiryCutoff,
+  const subscribedCount = customers.filter((c) => hasLiveMembership(c, now)).length;
+  const nearExpiryCount = customers.filter((c) =>
+    !c.isUnsubscribed && c.subscriptionSessionsLeft != null
+      ? c.subscriptionSessionsLeft > 0 && c.subscriptionSessionsLeft <= 2
+      : !c.isUnsubscribed &&
+        c.subscriptionExpiryDate != null &&
+        c.subscriptionExpiryDate >= now &&
+        c.subscriptionExpiryDate <= nearExpiryCutoff,
   ).length;
   const unsubscribedCount = customers.length - subscribedCount;
 
   const salesTotal = Number(salesAgg._sum.lineTotal ?? 0);
   const salesCount = salesAgg._count._all;
 
+  const isSessions = plan.planType === "SESSIONS";
   const durationLabel = (() => {
+    if (isSessions) {
+      return `${plan.sessionsCount} ${plan.sessionsCount === 1 ? "Session" : "Sessions"}`;
+    }
     const unit = plan.durationUnit.toLowerCase();
     const plural = plan.durationDays === 1 ? unit : `${unit}s`;
     return `${plan.durationDays} ${plural.charAt(0).toUpperCase()}${plural.slice(1)}`;
@@ -107,7 +109,7 @@ export default async function SubscriptionDetailPage({
 
   const detailParts = [
     plan.category?.name ? `Category: ${plan.category.name}` : null,
-    `Duration: ${durationLabel}`,
+    `${isSessions ? "Sessions" : "Duration"}: ${durationLabel}`,
     `Sale Price: ${money(plan.salePrice)}`,
   ].filter(Boolean);
 
@@ -146,7 +148,8 @@ export default async function SubscriptionDetailPage({
           fields={[
             { label: "Description", value: plan.name, wide: true },
             { label: "Category", value: plan.category?.name },
-            { label: "Duration", value: durationLabel },
+            { label: "Plan by", value: isSessions ? "Sessions" : "Duration" },
+            { label: isSessions ? "Sessions" : "Duration", value: durationLabel },
             { label: "Sale price", value: money(plan.salePrice) },
             { label: "Active", value: plan.isActive ? "Yes" : "No" },
           ]}
@@ -164,31 +167,12 @@ export default async function SubscriptionDetailPage({
                 defaultValue={plan.category?.name ?? ""}
               />
             </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <Label htmlFor="durationDays">Duration</Label>
-                <Input
-                  id="durationDays"
-                  name="durationDays"
-                  type="number"
-                  defaultValue={plan.durationDays}
-                />
-              </div>
-              <div>
-                <Label htmlFor="durationUnit">Unit</Label>
-                <Select
-                  id="durationUnit"
-                  name="durationUnit"
-                  defaultValue={plan.durationUnit}
-                >
-                  <option value="HOUR">Hour</option>
-                  <option value="DAY">Day</option>
-                  <option value="WEEK">Week</option>
-                  <option value="MONTH">Month</option>
-                  <option value="YEAR">Year</option>
-                </Select>
-              </div>
-            </div>
+            <PlanTermsFields
+              defaultPlanType={plan.planType}
+              defaultSessions={plan.sessionsCount}
+              defaultDuration={plan.durationDays}
+              defaultUnit={plan.durationUnit}
+            />
             <div>
               <Label htmlFor="salePrice">Sale price</Label>
               <Input
@@ -225,11 +209,16 @@ export default async function SubscriptionDetailPage({
                     subscriptionName: c.subscriptionName,
                     currentSubscriptionId: c.currentSubscriptionId,
                     nearExpiryDays,
+                    sessionsLeft: c.subscriptionSessionsLeft,
                   })}
                 >
                   <Td className="font-medium">{c.name}</Td>
                   <Td>{c.phone ?? "—"}</Td>
-                  <Td>{formatDate(c.subscriptionExpiryDate)}</Td>
+                  <Td>
+                    {c.subscriptionSessionsLeft != null
+                      ? `${c.subscriptionSessionsLeft} sessions left`
+                      : formatDate(c.subscriptionExpiryDate)}
+                  </Td>
                   <Td>{c.isActive ? "Yes" : "No"}</Td>
                 </Tr>
               ))}

@@ -10,7 +10,7 @@ import { Input, Select } from "@/components/ui/input";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/session";
 import { PERMISSIONS } from "@/lib/permissions";
-import { formatDate, money } from "@/lib/format";
+import { hasLiveMembership, membershipExpiryLabel, money } from "@/lib/format";
 import {
   getStoreReportBranding,
   compactReportFilters,
@@ -54,7 +54,7 @@ export default async function CustomersReportPage({
 
   const now = new Date();
   const activeMembers = customers.filter(
-    (c) => c.currentSubscriptionId && c.subscriptionExpiryDate && c.subscriptionExpiryDate >= now,
+    (c) => c.currentSubscriptionId && hasLiveMembership(c, now),
   ).length;
   const totalBalance = customers.reduce((s, c) => s + Number(c.balance), 0);
   const filters = compactReportFilters(
@@ -102,7 +102,7 @@ export default async function CustomersReportPage({
               <Td>{c.phone ?? "—"}</Td>
               <Td>{c.age ?? "—"}</Td>
               <Td>{c.subscriptionName ?? "—"}</Td>
-              <Td>{formatDate(c.subscriptionExpiryDate)}</Td>
+              <Td>{membershipExpiryLabel(c)}</Td>
               <Td>{money(c.balance)}</Td>
               <Td>{c.isActive ? "Yes" : "No"}</Td>
             </Tr>

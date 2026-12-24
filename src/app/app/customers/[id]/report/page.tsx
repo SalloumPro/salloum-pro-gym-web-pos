@@ -15,8 +15,11 @@ import {
   formatDate,
   formatDateTime,
   formatPaymentMethod,
+  hasLiveMembership,
+  membershipExpiryLabel,
   money,
 } from "@/lib/format";
+import { subscriptionSessionsLeft } from "@/lib/attendance";
 import { getStoreReportBranding } from "@/lib/store-branding";
 import {
   parseReceiptSortKey,
@@ -38,11 +41,20 @@ function formatGender(gender: string) {
   }
 }
 
-function subscriptionStatusLabel(expiryDate: Date | null, isUnsubscribed: boolean) {
+function subscriptionStatusLabel(
+  expiryDate: Date | null,
+  isUnsubscribed: boolean,
+  sessionsLeft: number | null,
+) {
   const now = new Date();
   const nearCutoff = new Date(now.getTime() + NEAR_EXPIRY_DAYS * 24 * 60 * 60 * 1000);
 
-  if (isUnsubscribed || !expiryDate || expiryDate < now) return "Expired";
+  if (isUnsubscribed) return "Expired";
+  if (sessionsLeft != null) {
+    if (sessionsLeft <= 0) return "Expired";
+    return sessionsLeft <= 2 ? "Near expiry" : "Current";
+  }
+  if (!expiryDate || expiryDate < now) return "Expired";
   if (expiryDate <= nearCutoff) return "Near expiry";
   return "Current";
 }
@@ -115,6 +127,7 @@ export default async function CustomerProfileReportPage({
         subscriptions: {
           where: { isDeleted: false },
           orderBy: { createdAt: "desc" },
+          include: { _count: { select: { attendances: { where: { isDeleted: false } } } } },
         },
         salesInvoices: {
           where: { isDeleted: false },
@@ -128,7 +141,7 @@ export default async function CustomerProfileReportPage({
   if (!customer) notFound();
 
   const subscriptions = sortCustomerSubscriptions(
-    customer.subscriptions,
+    customer.subscriptions.map((s) => ({ ...s, sessionsLeft: subscriptionSessionsLeft(s) })),
     subscriptionSort,
   );
   const salesInvoices = sortCustomerReceipts(
@@ -143,10 +156,13 @@ export default async function CustomerProfileReportPage({
     (sum, inv) => sum + inv.totalAmount,
     0,
   );
-  const activeSubscriptions = subscriptions.filter((s) => {
-    if (s.isUnsubscribed || !s.expiryDate) return false;
-    return s.expiryDate >= new Date();
-  }).length;
+  const activeSubscriptions = subscriptions.filter((s) =>
+    hasLiveMembership({
+      isUnsubscribed: s.isUnsubscribed,
+      subscriptionExpiryDate: s.expiryDate,
+      subscriptionSessionsLeft: s.sessionsLeft,
+    }),
+  ).length;
 
   const filters = [`Customer: ${customer.name}`];
 
@@ -168,7 +184,7 @@ export default async function CustomerProfileReportPage({
     { label: "Balance", value: money(customer.balance) },
     { label: "Credit limit", value: money(customer.creditLimit) },
     { label: "Current plan", value: customer.subscriptionName ?? "—" },
-    { label: "Plan expiry", value: formatDate(customer.subscriptionExpiryDate) },
+    { label: "Plan expiry", value: membershipExpiryLabel(customer) },
   ];
 
   return (
@@ -231,8 +247,13 @@ export default async function CustomerProfileReportPage({
             {subscriptions.map((s) => (
               <Tr key={s.id}>
                 <Td className="font-medium">{s.subscriptionName}</Td>
-                <Td>{subscriptionStatusLabel(s.expiryDate, s.isUnsubscribed)}</Td>
-                <Td>{formatDate(s.expiryDate)}</Td>
+                <Td>{subscriptionStatusLabel(s.expiryDate, s.isUnsubscribed, s.sessionsLeft)}</Td>
+                <Td>
+                  {membershipExpiryLabel({
+                    subscriptionExpiryDate: s.expiryDate,
+                    subscriptionSessionsLeft: s.sessionsLeft,
+                  })}
+                </Td>
                 <Td>{formatDateTime(s.createdAt)}</Td>
               </Tr>
             ))}

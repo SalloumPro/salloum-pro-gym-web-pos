@@ -50,6 +50,16 @@ export function IconPulse(props: IconProps) {
   );
 }
 
+export function IconCalendarCheck(props: IconProps) {
+  return (
+    <Base {...props}>
+      <rect x="3" y="4" width="18" height="17" rx="3" />
+      <path d="M3 9h18M8 2.5v3M16 2.5v3" />
+      <path d="m8.5 15 2.5 2.5 4.5-5" />
+    </Base>
+  );
+}
+
 export function IconBox(props: IconProps) {
   return (
     <Base {...props}>

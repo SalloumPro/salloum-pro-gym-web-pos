@@ -46,6 +46,7 @@ model Account {
   services              Service[]
   subscriptions         Subscription[]
   customerSubscriptions CustomerSubscription[]
+  attendances           Attendance[]
   suppliers             Supplier[]
   salesInvoices         SalesInvoice[]
   salesDetails          SalesDetail[]
@@ -268,6 +269,8 @@ model Customer {
   subscriptionName              String?
   subscriptionExpiryDate        DateTime?
   subscriptionExpiryNotifiedAt  DateTime?
+  /// Remaining sessions on the current plan when it is session-based; null for duration plans.
+  subscriptionSessionsLeft      Int?
   isUnsubscribed                Boolean        @default(false)
   isActive                      Boolean        @default(true)
   createdAt              DateTime       @default(now())
@@ -283,6 +286,7 @@ model Customer {
   debtPayments          DebtPayment[]
   subscriptions         CustomerSubscription[]
   heldInvoices          HeldInvoice[]
+  attendances           Attendance[]
 
   @@unique([accountId, code])
   @@index([accountId, isDeleted, isActive])
@@ -412,6 +416,11 @@ enum SubscriptionDurationUnit {
   YEAR
 }
 
+enum SubscriptionPlanType {
+  DURATION
+  SESSIONS
+}
+
 model Subscription {
   id            String                   @id @default(cuid())
   accountId     String
@@ -420,6 +429,8 @@ model Subscription {
   description   String?
   categoryId    String?
   unitName      String                   @default("SUB")
+  planType      SubscriptionPlanType     @default(DURATION)
+  sessionsCount Int                      @default(0)
   durationDays  Int                      @default(30)
   durationUnit  SubscriptionDurationUnit @default(DAY)
   costPrice     Decimal                  @default(0) @db.Decimal(18, 4)
@@ -451,6 +462,8 @@ model CustomerSubscription {
   subscriptionId   String?
   salesInvoiceId   String?
   subscriptionName String
+  planType         SubscriptionPlanType @default(DURATION)
+  totalSessions    Int?
   expiryDate       DateTime?
   isUnsubscribed   Boolean   @default(false)
   createdAt        DateTime  @default(now())
@@ -463,10 +476,33 @@ model CustomerSubscription {
   customer     Customer      @relation(fields: [customerId], references: [id], onDelete: Cascade)
   subscription Subscription? @relation(fields: [subscriptionId], references: [id])
   salesInvoice SalesInvoice? @relation(fields: [salesInvoiceId], references: [id], onDelete: SetNull)
+  attendances  Attendance[]
 
   @@index([accountId, customerId])
   @@index([accountId, expiryDate])
   @@index([accountId, salesInvoiceId])
+}
+
+model Attendance {
+  id                     String    @id @default(cuid())
+  accountId              String
+  customerId             String
+  customerSubscriptionId String?
+  attendanceDate         DateTime
+  notes                  String?
+  createdAt              DateTime  @default(now())
+  updatedAt              DateTime  @updatedAt
+  createdBy              String?
+  updatedBy              String?
+  isDeleted              Boolean   @default(false)
+
+  account              Account               @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  customer             Customer              @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  customerSubscription CustomerSubscription? @relation(fields: [customerSubscriptionId], references: [id], onDelete: SetNull)
+
+  @@index([accountId, attendanceDate])
+  @@index([accountId, customerId])
+  @@index([customerSubscriptionId])
 }
 
 // ─── Suppliers & purchases ───────────────────────────────────────────────────

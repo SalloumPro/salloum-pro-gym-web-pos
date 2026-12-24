@@ -15,6 +15,9 @@ export const PERMISSIONS = {
   addSubscription: "subscriptions.add",
   doDebts: "receipt.debts",
   doHold: "receipt.hold",
+  recentReceipts: "home.recentreceipts",
+  expiringMemberships: "home.expiring",
+  attendanceData: "attendance.data",
   manageAccounts: "platform.accounts",
 } as const;
 
@@ -41,6 +44,9 @@ export const PERMISSION_DEFINITIONS: {
   { code: PERMISSIONS.addSubscription, name: "Add Subscription", module: "Subscriptions" },
   { code: PERMISSIONS.doDebts, name: "Do Debts Receipt", module: "Sales" },
   { code: PERMISSIONS.doHold, name: "Do Hold Receipt", module: "Sales" },
+  { code: PERMISSIONS.recentReceipts, name: "Recent Receipts", module: "Sales" },
+  { code: PERMISSIONS.expiringMemberships, name: "Memberships Expiring Soon", module: "Sales" },
+  { code: PERMISSIONS.attendanceData, name: "Attendance Sheet", module: "Attendance" },
   { code: PERMISSIONS.manageAccounts, name: "Manage Tenant Accounts", module: "Platform" },
 ];
 
@@ -59,7 +65,22 @@ export const USER_PERMISSION_OPTIONS: { code: PermissionCode; label: string }[] 
   { code: PERMISSIONS.addItem, label: "Add Item" },
   { code: PERMISSIONS.addService, label: "Add Service" },
   { code: PERMISSIONS.doDebts, label: "Do Credits" },
+  { code: PERMISSIONS.recentReceipts, label: "Recent Receipts" },
+  { code: PERMISSIONS.expiringMemberships, label: "Memberships Expiring Soon" },
+  { code: PERMISSIONS.attendanceData, label: "Attendance Sheet" },
 ];
+
+export type AccessUser = { role: string; isPlatform: boolean; permissions: string[] };
+
+export function isAdminUser(user: AccessUser) {
+  return user.isPlatform || user.role === "ADMIN" || user.role === "PLATFORM_ADMIN";
+}
+
+/** Permission codes the user holds; admins hold every code. */
+export function grantedPermissionCodes(user: AccessUser): PermissionCode[] {
+  if (isAdminUser(user)) return Object.values(PERMISSIONS);
+  return Object.values(PERMISSIONS).filter((code) => user.permissions.includes(code));
+}
 
 export const SETTING_KEYS = {
   businessName: "Store.BusinessName",

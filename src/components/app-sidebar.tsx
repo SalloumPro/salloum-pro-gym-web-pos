@@ -12,6 +12,7 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import {
   IconBox,
   IconBuilding,
+  IconCalendarCheck,
   IconChevronRight,
   IconDumbbell,
   IconHome,
@@ -24,26 +25,28 @@ import {
   IconWallet,
 } from "@/components/icons";
 import { cn } from "@/lib/format";
+import { PERMISSIONS, type PermissionCode } from "@/lib/permissions";
 
 type Icon = ComponentType<SVGProps<SVGSVGElement>>;
 
-const nav: { href: string; label: string; icon: Icon }[] = [
+const nav: { href: string; label: string; icon: Icon; permission?: PermissionCode }[] = [
   { href: "/app/home", label: "Home", icon: IconHome },
-  { href: "/app/customers", label: "Customers", icon: IconUsers },
-  { href: "/app/subscriptions", label: "Subscriptions", icon: IconPulse },
-  { href: "/app/items", label: "Items", icon: IconBox },
-  { href: "/app/services", label: "Services", icon: IconDumbbell },
+  { href: "/app/customers", label: "Customers", icon: IconUsers, permission: PERMISSIONS.customersData },
+  { href: "/app/subscriptions", label: "Subscriptions", icon: IconPulse, permission: PERMISSIONS.subscriptionsData },
+  { href: "/app/attendance", label: "Attendance Sheet", icon: IconCalendarCheck, permission: PERMISSIONS.attendanceData },
+  { href: "/app/items", label: "Items", icon: IconBox, permission: PERMISSIONS.itemsData },
+  { href: "/app/services", label: "Services", icon: IconDumbbell, permission: PERMISSIONS.servicesData },
   { href: "/app/accounting", label: "Accounting", icon: IconWallet },
-  { href: "/app/settings", label: "Settings", icon: IconSettings },
+  { href: "/app/settings", label: "Settings", icon: IconSettings, permission: PERMISSIONS.settings },
 ];
 
-type SubNavItem = { id: string; label: string; href: string };
+type SubNavItem = { id: string; label: string; href: string; permission?: PermissionCode };
 
 const accountingSubNav: SubNavItem[] = [
-  { id: "receipts", label: "Receipts", href: "/app/accounting?tab=receipts" },
-  { id: "purchases", label: "Purchases", href: "/app/accounting/purchases" },
-  { id: "suppliers", label: "Suppliers", href: "/app/accounting?tab=suppliers" },
-  { id: "cashdrawer", label: "Cash drawer", href: "/app/accounting?tab=cashdrawer" },
+  { id: "receipts", label: "Receipts", href: "/app/accounting?tab=receipts", permission: PERMISSIONS.receiptsData },
+  { id: "purchases", label: "Purchases", href: "/app/accounting/purchases", permission: PERMISSIONS.addPurchases },
+  { id: "suppliers", label: "Suppliers", href: "/app/accounting?tab=suppliers", permission: PERMISSIONS.suppliersData },
+  { id: "cashdrawer", label: "Cash drawer", href: "/app/accounting?tab=cashdrawer", permission: PERMISSIONS.cashDrawer },
 ];
 
 const settingsSubNav: SubNavItem[] = [
@@ -58,6 +61,7 @@ function fallbackTitle(pathname: string) {
   if (pathname.startsWith("/app/customers")) return "Customers";
   if (pathname.startsWith("/app/subscriptions/reports")) return "Subscriptions report";
   if (pathname.startsWith("/app/subscriptions")) return "Subscriptions";
+  if (pathname.startsWith("/app/attendance")) return "Attendance Sheet";
   if (pathname.startsWith("/app/items/reports")) return "Items report";
   if (pathname.startsWith("/app/items")) return "Items";
   if (pathname.startsWith("/app/services/reports")) return "Services report";
@@ -183,19 +187,25 @@ function NavGroup({
 function NavLinks({
   pathname,
   isPlatform,
+  permissions,
   onNavigate,
 }: {
   pathname: string;
   isPlatform: boolean;
+  permissions: PermissionCode[];
   onNavigate?: () => void;
 }) {
+  const allowed = (code?: PermissionCode) => !code || permissions.includes(code);
+  const accountingItems = accountingSubNav.filter((sub) => allowed(sub.permission));
+
   return (
     <>
       <p className="px-3 pb-2 text-[10px] font-semibold uppercase tracking-[0.2em] text-[var(--ink-faint)] lg:collapsed:hidden">
         Workspace
       </p>
-      {nav.map((item) => {
+      {nav.filter((item) => allowed(item.permission)).map((item) => {
         if (item.href === "/app/accounting") {
+          if (accountingItems.length === 0) return null;
           return (
             <Suspense key={item.href} fallback={null}>
               <NavGroup
@@ -203,13 +213,13 @@ function NavLinks({
                 basePath="/app/accounting"
                 label={item.label}
                 icon={item.icon}
-                items={accountingSubNav}
+                items={accountingItems}
                 onNavigate={onNavigate}
                 resolveActive={(p, tab) => {
                   if (p.startsWith("/app/accounting/receipts")) return "receipts";
                   if (p.startsWith("/app/accounting/purchases")) return "purchases";
                   if (p.startsWith("/app/accounting/suppliers")) return "suppliers";
-                  if (p === "/app/accounting") return tab || "receipts";
+                  if (p === "/app/accounting") return tab || accountingItems[0].id;
                   return null;
                 }}
               />
@@ -279,6 +289,7 @@ function SidebarPanel({
   accountName,
   displayName,
   isPlatform,
+  permissions,
   pathname,
   onNavigate,
   signOutSlot,
@@ -287,6 +298,7 @@ function SidebarPanel({
   accountName: string;
   displayName: string;
   isPlatform: boolean;
+  permissions: PermissionCode[];
   pathname: string;
   onNavigate?: () => void;
   signOutSlot?: React.ReactNode;
@@ -341,7 +353,12 @@ function SidebarPanel({
       </div>
 
       <nav className="flex-1 space-y-1 overflow-y-auto overscroll-contain px-3 py-3 lg:collapsed:px-2">
-        <NavLinks pathname={pathname} isPlatform={isPlatform} onNavigate={onNavigate} />
+        <NavLinks
+          pathname={pathname}
+          isPlatform={isPlatform}
+          permissions={permissions}
+          onNavigate={onNavigate}
+        />
       </nav>
 
       <div className="border-t border-[var(--glass-line)] p-3 lg:collapsed:px-2">
@@ -436,12 +453,14 @@ function AppShellInner({
   accountName,
   displayName,
   isPlatform,
+  permissions,
   signOutSlot,
   children,
 }: {
   accountName: string;
   displayName: string;
   isPlatform: boolean;
+  permissions: PermissionCode[];
   signOutSlot?: React.ReactNode;
   children: React.ReactNode;
 }) {
@@ -479,6 +498,7 @@ function AppShellInner({
             accountName={accountName}
             displayName={displayName}
             isPlatform={isPlatform}
+            permissions={permissions}
             pathname={pathname}
             signOutSlot={signOutSlot}
           />
@@ -511,6 +531,7 @@ function AppShellInner({
             accountName={accountName}
             displayName={displayName}
             isPlatform={isPlatform}
+            permissions={permissions}
             pathname={pathname}
             onNavigate={() => setOpen(false)}
             signOutSlot={signOutSlot}
@@ -537,22 +558,26 @@ export function AppSidebar({
   accountName,
   displayName,
   isPlatform,
+  permissions,
   signOutSlot,
   children,
 }: {
   accountName: string;
   displayName: string;
   isPlatform: boolean;
+  /** Permission codes granted to the signed-in user (all codes for admins). */
+  permissions: PermissionCode[];
   signOutSlot?: React.ReactNode;
   children: React.ReactNode;
 }) {
   return (
     <AppHeaderProvider>
-      <CommandPaletteProvider isPlatform={isPlatform}>
+      <CommandPaletteProvider isPlatform={isPlatform} permissions={permissions}>
         <AppShellInner
           accountName={accountName}
           displayName={displayName}
           isPlatform={isPlatform}
+          permissions={permissions}
           signOutSlot={signOutSlot}
         >
           {children}

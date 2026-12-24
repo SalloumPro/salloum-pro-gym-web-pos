@@ -17,6 +17,7 @@ import {
   IconArrowRight,
   IconBox,
   IconBuilding,
+  IconCalendarCheck,
   IconDumbbell,
   IconHome,
   IconMoon,
@@ -29,6 +30,7 @@ import {
 } from "@/components/icons";
 import { toggleTheme } from "@/components/theme-toggle";
 import { cn } from "@/lib/format";
+import { PERMISSIONS, type PermissionCode } from "@/lib/permissions";
 
 type Icon = ComponentType<SVGProps<SVGSVGElement>>;
 
@@ -40,34 +42,38 @@ type Command = {
   keywords?: string;
   href?: string;
   run?: () => void;
+  permission?: PermissionCode;
 };
+
+const P = PERMISSIONS;
 
 const BASE_COMMANDS: Command[] = [
   { id: "home", label: "Home · Point of sale", group: "Navigate", icon: IconHome, href: "/app/home", keywords: "pos cart sell checkout" },
-  { id: "customers", label: "Customers", group: "Navigate", icon: IconUsers, href: "/app/customers", keywords: "members clients" },
-  { id: "subscriptions", label: "Subscriptions", group: "Navigate", icon: IconPulse, href: "/app/subscriptions", keywords: "plans memberships" },
-  { id: "items", label: "Items", group: "Navigate", icon: IconBox, href: "/app/items", keywords: "products stock inventory" },
-  { id: "services", label: "Services", group: "Navigate", icon: IconDumbbell, href: "/app/services", keywords: "classes training" },
-  { id: "acc-receipts", label: "Accounting · Receipts", group: "Navigate", icon: IconWallet, href: "/app/accounting?tab=receipts", keywords: "sales invoices" },
-  { id: "acc-purchases", label: "Accounting · Purchases", group: "Navigate", icon: IconWallet, href: "/app/accounting/purchases", keywords: "buy supplier" },
-  { id: "acc-suppliers", label: "Accounting · Suppliers", group: "Navigate", icon: IconWallet, href: "/app/accounting?tab=suppliers", keywords: "vendors" },
-  { id: "acc-cash", label: "Accounting · Cash drawer", group: "Navigate", icon: IconWallet, href: "/app/accounting?tab=cashdrawer", keywords: "cash money" },
-  { id: "set-profile", label: "Settings · Profile", group: "Navigate", icon: IconSettings, href: "/app/settings?tab=store", keywords: "club business currency" },
-  { id: "set-features", label: "Settings · Features", group: "Navigate", icon: IconSettings, href: "/app/settings?tab=features", keywords: "colors options" },
-  { id: "set-users", label: "Settings · Users", group: "Navigate", icon: IconSettings, href: "/app/settings?tab=users", keywords: "staff permissions" },
-  { id: "rep-customers", label: "Customers report", group: "Reports", icon: IconReport, href: "/app/customers/reports" },
-  { id: "rep-subscriptions", label: "Subscriptions report", group: "Reports", icon: IconReport, href: "/app/subscriptions/reports" },
-  { id: "rep-items", label: "Items report", group: "Reports", icon: IconReport, href: "/app/items/reports" },
-  { id: "rep-services", label: "Services report", group: "Reports", icon: IconReport, href: "/app/services/reports" },
-  { id: "rep-accounting", label: "Accounting report", group: "Reports", icon: IconReport, href: "/app/accounting/reports" },
+  { id: "customers", label: "Customers", group: "Navigate", icon: IconUsers, href: "/app/customers", keywords: "members clients", permission: P.customersData },
+  { id: "subscriptions", label: "Subscriptions", group: "Navigate", icon: IconPulse, href: "/app/subscriptions", keywords: "plans memberships", permission: P.subscriptionsData },
+  { id: "attendance", label: "Attendance Sheet", group: "Navigate", icon: IconCalendarCheck, href: "/app/attendance", keywords: "check in sessions visits", permission: P.attendanceData },
+  { id: "items", label: "Items", group: "Navigate", icon: IconBox, href: "/app/items", keywords: "products stock inventory", permission: P.itemsData },
+  { id: "services", label: "Services", group: "Navigate", icon: IconDumbbell, href: "/app/services", keywords: "classes training", permission: P.servicesData },
+  { id: "acc-receipts", label: "Accounting · Receipts", group: "Navigate", icon: IconWallet, href: "/app/accounting?tab=receipts", keywords: "sales invoices", permission: P.receiptsData },
+  { id: "acc-purchases", label: "Accounting · Purchases", group: "Navigate", icon: IconWallet, href: "/app/accounting/purchases", keywords: "buy supplier", permission: P.addPurchases },
+  { id: "acc-suppliers", label: "Accounting · Suppliers", group: "Navigate", icon: IconWallet, href: "/app/accounting?tab=suppliers", keywords: "vendors", permission: P.suppliersData },
+  { id: "acc-cash", label: "Accounting · Cash drawer", group: "Navigate", icon: IconWallet, href: "/app/accounting?tab=cashdrawer", keywords: "cash money", permission: P.cashDrawer },
+  { id: "set-profile", label: "Settings · Profile", group: "Navigate", icon: IconSettings, href: "/app/settings?tab=store", keywords: "club business currency", permission: P.settings },
+  { id: "set-features", label: "Settings · Features", group: "Navigate", icon: IconSettings, href: "/app/settings?tab=features", keywords: "colors options", permission: P.settings },
+  { id: "set-users", label: "Settings · Users", group: "Navigate", icon: IconSettings, href: "/app/settings?tab=users", keywords: "staff permissions", permission: P.settings },
+  { id: "rep-customers", label: "Customers report", group: "Reports", icon: IconReport, href: "/app/customers/reports", permission: P.customersData },
+  { id: "rep-subscriptions", label: "Subscriptions report", group: "Reports", icon: IconReport, href: "/app/subscriptions/reports", permission: P.subscriptionsData },
+  { id: "rep-items", label: "Items report", group: "Reports", icon: IconReport, href: "/app/items/reports", permission: P.itemsData },
+  { id: "rep-services", label: "Services report", group: "Reports", icon: IconReport, href: "/app/services/reports", permission: P.servicesData },
+  { id: "rep-accounting", label: "Accounting report", group: "Reports", icon: IconReport, href: "/app/accounting/reports", permission: P.receiptsData },
   { id: "theme", label: "Toggle light / dark theme", group: "Preferences", icon: IconMoon, run: toggleTheme, keywords: "dark light mode appearance" },
 ];
 
 const SEARCH_TARGETS = [
-  { id: "q-customers", label: "customers", href: "/app/customers", icon: IconUsers },
-  { id: "q-items", label: "items", href: "/app/items", icon: IconBox },
-  { id: "q-services", label: "services", href: "/app/services", icon: IconDumbbell },
-  { id: "q-subscriptions", label: "subscriptions", href: "/app/subscriptions", icon: IconPulse },
+  { id: "q-customers", label: "customers", href: "/app/customers", icon: IconUsers, permission: P.customersData },
+  { id: "q-items", label: "items", href: "/app/items", icon: IconBox, permission: P.itemsData },
+  { id: "q-services", label: "services", href: "/app/services", icon: IconDumbbell, permission: P.servicesData },
+  { id: "q-subscriptions", label: "subscriptions", href: "/app/subscriptions", icon: IconPulse, permission: P.subscriptionsData },
 ] as const;
 
 const PaletteContext = createContext<{ open: () => void } | null>(null);
@@ -78,9 +84,11 @@ export function useCommandPalette() {
 
 export function CommandPaletteProvider({
   isPlatform,
+  permissions,
   children,
 }: {
   isPlatform: boolean;
+  permissions: PermissionCode[];
   children: ReactNode;
 }) {
   const [isOpen, setIsOpen] = useState(false);
@@ -102,7 +110,11 @@ export function CommandPaletteProvider({
     <PaletteContext.Provider value={value}>
       {children}
       {isOpen ? (
-        <CommandPaletteDialog isPlatform={isPlatform} onClose={() => setIsOpen(false)} />
+        <CommandPaletteDialog
+          isPlatform={isPlatform}
+          permissions={permissions}
+          onClose={() => setIsOpen(false)}
+        />
       ) : null}
     </PaletteContext.Provider>
   );
@@ -110,9 +122,11 @@ export function CommandPaletteProvider({
 
 function CommandPaletteDialog({
   isPlatform,
+  permissions,
   onClose,
 }: {
   isPlatform: boolean;
+  permissions: PermissionCode[];
   onClose: () => void;
 }) {
   const router = useRouter();
@@ -131,9 +145,11 @@ function CommandPaletteDialog({
   }, []);
 
   const commands = useMemo(() => {
+    const allowed = (code?: PermissionCode) => !code || permissions.includes(code);
+    const permitted = BASE_COMMANDS.filter((c) => allowed(c.permission));
     const all: Command[] = isPlatform
       ? [
-          ...BASE_COMMANDS,
+          ...permitted,
           {
             id: "platform",
             label: "Tenant accounts",
@@ -142,7 +158,7 @@ function CommandPaletteDialog({
             href: "/platform/accounts",
           } satisfies Command,
         ]
-      : BASE_COMMANDS;
+      : permitted;
 
     const q = query.trim().toLowerCase();
     if (!q) return all;
@@ -153,7 +169,7 @@ function CommandPaletteDialog({
       return terms.every((t) => hay.includes(t));
     });
 
-    const searches: Command[] = SEARCH_TARGETS.map((t) => ({
+    const searches: Command[] = SEARCH_TARGETS.filter((t) => allowed(t.permission)).map((t) => ({
       id: t.id,
       label: `Search ${t.label} for “${query.trim()}”`,
       group: "Search",
@@ -162,7 +178,7 @@ function CommandPaletteDialog({
     }));
 
     return [...matches, ...searches];
-  }, [isPlatform, query]);
+  }, [isPlatform, permissions, query]);
 
   const activeIndex = Math.min(index, Math.max(commands.length - 1, 0));
 

@@ -12,7 +12,7 @@ import {
   USER_PERMISSION_OPTIONS,
   type PermissionCode,
 } from "@/lib/permissions";
-import { formatDateTime } from "@/lib/format";
+import { formatDate, formatDateTime } from "@/lib/format";
 
 export default async function SettingsPage({
   searchParams,
@@ -92,13 +92,24 @@ export default async function SettingsPage({
               />
             </div>
           </div>
-          <div>
-            <Label htmlFor="companyAddress">Address</Label>
-            <Input
-              id="companyAddress"
-              name="companyAddress"
-              defaultValue={get(SETTING_KEYS.companyAddress, account.address ?? "")}
-            />
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <Label htmlFor="companyAddress">Address</Label>
+              <Input
+                id="companyAddress"
+                name="companyAddress"
+                defaultValue={get(SETTING_KEYS.companyAddress, account.address ?? "")}
+              />
+            </div>
+            <div>
+              <Label htmlFor="accountExpiryDate">Account Expiry Date</Label>
+              <Input
+                id="accountExpiryDate"
+                value={account.expiresAt ? formatDate(account.expiresAt) : "No expiry"}
+                readOnly
+                disabled
+              />
+            </div>
           </div>
           <div>
             <Label htmlFor="companyNote">Report/Receipt Note</Label>

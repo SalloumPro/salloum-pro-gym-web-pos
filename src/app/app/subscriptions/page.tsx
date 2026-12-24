@@ -9,7 +9,8 @@ import { Button } from "@/components/ui/button";
 import { Input, Label, Select } from "@/components/ui/input";
 import { createSubscription } from "@/app/actions/catalog";
 import { prisma } from "@/lib/prisma";
-import { requirePermission } from "@/lib/session";
+import { canAccess, requirePermission } from "@/lib/session";
+import { PlanTermsFields } from "@/components/plan-terms-fields";
 import { PERMISSIONS } from "@/lib/permissions";
 import { getSubscriptionCategoryNames } from "@/lib/subscription-categories";
 import { money } from "@/lib/format";
@@ -63,7 +64,9 @@ export default async function SubscriptionsPage({
             <Link href="/app/subscriptions/reports">
               <Button variant="secondary" icon={<IconReport />}>Reports</Button>
             </Link>
-            <NewPlanDialog categoryNames={categoryNames} />
+            {canAccess(session, PERMISSIONS.addSubscription) ? (
+              <NewPlanDialog categoryNames={categoryNames} />
+            ) : null}
           </>
         }
       />
@@ -98,15 +101,16 @@ export default async function SubscriptionsPage({
 
       <div className="mb-6 min-w-0">
         <DataTable
-          columns={["Description", "Category", "Duration", "Unit", "Sale", "Active"]}
+          columns={["Description", "Category", "Plan by", "Duration / Sessions", "Unit", "Sale", "Active"]}
           empty={plans.length === 0}
         >
           {plans.map((plan) => (
             <Tr key={plan.id} href={`/app/subscriptions/${plan.id}`}>
               <Td className="font-medium">{plan.name}</Td>
               <Td>{plan.category?.name ?? "—"}</Td>
-              <Td>{plan.durationDays}</Td>
-              <Td>{plan.durationUnit}</Td>
+              <Td>{plan.planType === "SESSIONS" ? "Sessions" : "Duration"}</Td>
+              <Td>{plan.planType === "SESSIONS" ? plan.sessionsCount : plan.durationDays}</Td>
+              <Td>{plan.planType === "SESSIONS" ? "SESSION" : plan.durationUnit}</Td>
               <Td>{money(plan.salePrice)}</Td>
               <Td>{plan.isActive ? "Yes" : "No"}</Td>
             </Tr>
@@ -133,22 +137,7 @@ function NewPlanDialog({ categoryNames }: { categoryNames: string[] }) {
         <Label htmlFor="category">Category</Label>
         <CategoryCombobox categories={categoryNames} />
       </div>
-      <div className="grid grid-cols-2 gap-3">
-        <div>
-          <Label htmlFor="durationDays">Duration</Label>
-          <Input id="durationDays" name="durationDays" type="number" defaultValue={30} />
-        </div>
-        <div>
-          <Label htmlFor="durationUnit">Unit</Label>
-          <Select id="durationUnit" name="durationUnit" defaultValue="DAY">
-            <option value="HOUR">Hour</option>
-            <option value="DAY">Day</option>
-            <option value="WEEK">Week</option>
-            <option value="MONTH">Month</option>
-            <option value="YEAR">Year</option>
-          </Select>
-        </div>
-      </div>
+      <PlanTermsFields />
       <div>
         <Label htmlFor="salePrice">Sale price</Label>
         <Input id="salePrice" name="salePrice" type="number" step="0.01" defaultValue={0} />

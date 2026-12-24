@@ -2,10 +2,16 @@
 
 import { useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
+import { createAttendance } from "@/app/actions/attendance";
 import { createCustomerQuick } from "@/app/actions/customers";
+import {
+  AttendanceEntryFields,
+  type AttendanceCustomerOption,
+} from "@/components/attendance-entry-fields";
 import { ExpiringMemberships, type MembershipRow } from "@/components/expiring-memberships";
 import {
   IconBox,
+  IconCalendarCheck,
   IconClose,
   IconDumbbell,
   IconPulse,
@@ -22,6 +28,7 @@ import { ageFromDobInput } from "@/lib/age";
 import { formatDateTime, formatPaymentMethod, money } from "@/lib/format";
 
 type DurationUnit = "HOUR" | "DAY" | "WEEK" | "MONTH" | "YEAR";
+type PlanType = "DURATION" | "SESSIONS";
 
 type CatalogItem = {
   id: string;
@@ -31,6 +38,8 @@ type CatalogItem = {
   barcodes?: string[];
   durationDays?: number;
   durationUnit?: DurationUnit;
+  planType?: PlanType;
+  sessionsCount?: number;
 };
 type CustomerOpt = { id: string; name: string; code: string };
 
@@ -46,6 +55,8 @@ type CartLine = {
   startDate?: string;
   durationAmount?: number;
   durationUnit?: DurationUnit;
+  planType?: PlanType;
+  sessions?: number;
 };
 
 export type RecentReceipt = {
@@ -110,8 +121,19 @@ function parseDurationUnit(raw?: string): DurationUnit {
   return "DAY";
 }
 
+function subscriptionLineFields(product: CatalogItem | undefined) {
+  const planType: PlanType = product?.planType === "SESSIONS" ? "SESSIONS" : "DURATION";
+  return {
+    planType,
+    durationAmount: product?.durationDays ?? 30,
+    durationUnit: parseDurationUnit(product?.durationUnit),
+    sessions: planType === "SESSIONS" ? Math.max(1, product?.sessionsCount ?? 1) : undefined,
+  };
+}
+
 export function PosCart({
   customers: initialCustomers,
+  attendanceCustomers = [],
   items,
   services,
   subscriptions,
@@ -119,6 +141,11 @@ export function PosCart({
   receiptLimit,
   expiringMemberships = [],
   nearExpiryDays = 7,
+  canViewRecentReceipts = true,
+  canViewExpiring = true,
+  canAddAttendance = true,
+  canAddCustomer = true,
+  canDoCredit = true,
   editingReceipt,
   defaultTab = "item",
   showCustomers = true,
@@ -131,6 +158,7 @@ export function PosCart({
   currencyExchangeOperation = "multiply",
 }: {
   customers: CustomerOpt[];
+  attendanceCustomers?: AttendanceCustomerOption[];
   items: CatalogItem[];
   services: CatalogItem[];
   subscriptions: CatalogItem[];
@@ -138,6 +166,11 @@ export function PosCart({
   receiptLimit: number;
   expiringMemberships?: MembershipRow[];
   nearExpiryDays?: number;
+  canViewRecentReceipts?: boolean;
+  canViewExpiring?: boolean;
+  canAddAttendance?: boolean;
+  canAddCustomer?: boolean;
+  canDoCredit?: boolean;
   editingReceipt?: EditableReceipt | null;
   defaultTab?: CartLineKind;
   showCustomers?: boolean;
@@ -152,6 +185,9 @@ export function PosCart({
   const router = useRouter();
   const [showReceiptsModal, setShowReceiptsModal] = useState(false);
   const [showExpiringModal, setShowExpiringModal] = useState(false);
+  const [showAttendanceModal, setShowAttendanceModal] = useState(false);
+  const [attendanceError, setAttendanceError] = useState<string | null>(null);
+  const [attendancePending, startAttendanceTransition] = useTransition();
   const visibleTabs = useMemo(() => {
     const list: Array<[CartLineKind, string, ReactNode]> = [];
     if (showItems) list.push(["item", "Items", <IconBox key="item" />]);
@@ -248,20 +284,16 @@ export function PosCart({
             unitPrice: l.unitPrice,
             quantity:
               l.kind === "item" ? Math.max(0.01, Number(l.quantity) || 1) : 1,
-            startDate:
-              l.kind === "subscription"
-                ? toDateInputValue(
+            ...(l.kind === "subscription"
+              ? {
+                  startDate: toDateInputValue(
                     editingReceipt.invoiceDate
                       ? new Date(editingReceipt.invoiceDate)
                       : new Date(),
-                  )
-                : undefined,
-            durationAmount:
-              l.kind === "subscription" ? (plan?.durationDays ?? 30) : undefined,
-            durationUnit:
-              l.kind === "subscription"
-                ? parseDurationUnit(plan?.durationUnit)
-                : undefined,
+                  ),
+                  ...subscriptionLineFields(plan),
+                }
+              : {}),
           };
         }),
     );
@@ -342,10 +374,12 @@ export function PosCart({
                 unitPrice: price,
                 ...(kind === "subscription"
                   ? {
+                      ...subscriptionLineFields(product),
                       startDate: l.startDate || toDateInputValue(),
                       durationAmount: l.durationAmount ?? product.durationDays ?? 30,
                       durationUnit:
                         l.durationUnit ?? parseDurationUnit(product.durationUnit),
+                      sessions: l.sessions ?? subscriptionLineFields(product).sessions,
                     }
                   : {}),
               }
@@ -362,11 +396,7 @@ export function PosCart({
           unitPrice: price,
           quantity,
           ...(kind === "subscription"
-            ? {
-                startDate: toDateInputValue(),
-                durationAmount: product.durationDays ?? 30,
-                durationUnit: parseDurationUnit(product.durationUnit),
-              }
+            ? { startDate: toDateInputValue(), ...subscriptionLineFields(product) }
             : {}),
         },
       ];
@@ -480,7 +510,12 @@ export function PosCart({
         setError(`Set a start date for ${line.name}`);
         return;
       }
-      if (!line.durationAmount || line.durationAmount <= 0) {
+      if (line.planType === "SESSIONS") {
+        if (!line.sessions || line.sessions <= 0) {
+          setError(`Set a valid number of sessions for ${line.name}`);
+          return;
+        }
+      } else if (!line.durationAmount || line.durationAmount <= 0) {
         setError(`Set a valid duration for ${line.name}`);
         return;
       }
@@ -504,6 +539,7 @@ export function PosCart({
               startDate: l.startDate,
               durationAmount: l.durationAmount,
               durationUnit: l.durationUnit,
+              sessions: l.sessions,
             })),
           }),
         });
@@ -592,30 +628,49 @@ export function PosCart({
           </div>
 
           <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-            <button
-              type="button"
-              onClick={() => setShowReceiptsModal(true)}
-              title={`Recent receipts (${recentReceipts.length})`}
-              aria-label={`Recent receipts (${recentReceipts.length})`}
-              className="inline-flex items-center gap-2 rounded-xl border border-[var(--line)] bg-[var(--surface-2)]/80 px-2.5 py-2 text-xs font-semibold text-[var(--ink)] transition hover:border-[var(--brand)]/50 hover:bg-[var(--brand-soft)] hover:text-[var(--brand)] sm:px-3"
-            >
-              <IconReceipt className="h-4 w-4 text-[var(--brand)]" />
-              <span className="rounded-md bg-[var(--brand)]/15 px-1.5 py-0.5 text-[11px] font-bold tabular-nums text-[var(--brand)]">
-                {recentReceipts.length}
-              </span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setShowExpiringModal(true)}
-              title={`Expiring soon (${expiringMemberships.length})`}
-              aria-label={`Expiring soon (${expiringMemberships.length})`}
-              className="inline-flex items-center gap-2 rounded-xl border border-[var(--line)] bg-[var(--surface-2)]/80 px-2.5 py-2 text-xs font-semibold text-[var(--ink)] transition hover:border-[var(--warning)]/50 hover:bg-[var(--warning-soft)] hover:text-[var(--warning)] sm:px-3"
-            >
-              <IconPulse className="h-4 w-4 text-[var(--warning)]" />
-              <span className="rounded-md bg-[var(--warning)]/15 px-1.5 py-0.5 text-[11px] font-bold tabular-nums text-[var(--warning)]">
-                {expiringMemberships.length}
-              </span>
-            </button>
+            {canAddAttendance ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setAttendanceError(null);
+                  setShowAttendanceModal(true);
+                }}
+                title="Add attendance"
+                aria-label="Add attendance"
+                className="inline-flex items-center gap-2 rounded-xl border border-[var(--line)] bg-[var(--surface-2)]/80 px-2.5 py-2 text-xs font-semibold text-[var(--ink)] transition hover:border-[var(--brand)]/50 hover:bg-[var(--brand-soft)] hover:text-[var(--brand)] sm:px-3"
+              >
+                <IconCalendarCheck className="h-4 w-4 text-[var(--brand)]" />
+                <span className="hidden sm:inline">Attendance</span>
+              </button>
+            ) : null}
+            {canViewRecentReceipts ? (
+              <button
+                type="button"
+                onClick={() => setShowReceiptsModal(true)}
+                title={`Recent receipts (${recentReceipts.length})`}
+                aria-label={`Recent receipts (${recentReceipts.length})`}
+                className="inline-flex items-center gap-2 rounded-xl border border-[var(--line)] bg-[var(--surface-2)]/80 px-2.5 py-2 text-xs font-semibold text-[var(--ink)] transition hover:border-[var(--brand)]/50 hover:bg-[var(--brand-soft)] hover:text-[var(--brand)] sm:px-3"
+              >
+                <IconReceipt className="h-4 w-4 text-[var(--brand)]" />
+                <span className="rounded-md bg-[var(--brand)]/15 px-1.5 py-0.5 text-[11px] font-bold tabular-nums text-[var(--brand)]">
+                  {recentReceipts.length}
+                </span>
+              </button>
+            ) : null}
+            {canViewExpiring ? (
+              <button
+                type="button"
+                onClick={() => setShowExpiringModal(true)}
+                title={`Expiring soon (${expiringMemberships.length})`}
+                aria-label={`Expiring soon (${expiringMemberships.length})`}
+                className="inline-flex items-center gap-2 rounded-xl border border-[var(--line)] bg-[var(--surface-2)]/80 px-2.5 py-2 text-xs font-semibold text-[var(--ink)] transition hover:border-[var(--warning)]/50 hover:bg-[var(--warning-soft)] hover:text-[var(--warning)] sm:px-3"
+              >
+                <IconPulse className="h-4 w-4 text-[var(--warning)]" />
+                <span className="rounded-md bg-[var(--warning)]/15 px-1.5 py-0.5 text-[11px] font-bold tabular-nums text-[var(--warning)]">
+                  {expiringMemberships.length}
+                </span>
+              </button>
+            ) : null}
             {editingId ? (
               <>
                 <Button
@@ -685,16 +740,18 @@ export function PosCart({
               <div>
                 <div className="mb-1.5 flex items-center justify-between gap-2">
                   <Label htmlFor="pos-customer">Customer</Label>
-                  <button
-                    type="button"
-                    className="text-xs font-medium text-[var(--brand)] hover:underline"
-                    onClick={() => {
-                      setShowNewCustomer(true);
-                      setCustomerError(null);
-                    }}
-                  >
-                    + New customer
-                  </button>
+                  {canAddCustomer ? (
+                    <button
+                      type="button"
+                      className="text-xs font-medium text-[var(--brand)] hover:underline"
+                      onClick={() => {
+                        setShowNewCustomer(true);
+                        setCustomerError(null);
+                      }}
+                    >
+                      + New customer
+                    </button>
+                  ) : null}
                 </div>
                 <SearchableCombobox
                   id="pos-customer"
@@ -1002,7 +1059,9 @@ export function PosCart({
                   ) : null}
                   <option value="CASH">Cash</option>
                   <option value="WISH">Wish</option>
-                  <option value="CREDIT">Credit</option>
+                  {canDoCredit || paymentMethod === "CREDIT" ? (
+                    <option value="CREDIT">Credit</option>
+                  ) : null}
                 </Select>
                 {paymentMethod === "CREDIT" && !customerId ? (
                   <p className="mt-1 text-xs text-[var(--warning)]">
@@ -1150,69 +1209,106 @@ export function PosCart({
                               }
                             />
                           </div>
-                          <div>
-                            <Label
-                              htmlFor={`sub-duration-${line.key}`}
-                              className="text-[11px] text-[var(--ink-muted)]"
-                            >
-                              Duration
-                            </Label>
-                            <Input
-                              id={`sub-duration-${line.key}`}
-                              type="number"
-                              min="1"
-                              step="1"
-                              className="!min-h-8 py-1 text-xs"
-                              value={line.durationAmount ?? 1}
-                              onChange={(e) => {
-                                const next = Number(e.target.value);
-                                setCart((prev) =>
-                                  prev.map((l) =>
-                                    l.key === line.key
-                                      ? {
-                                          ...l,
-                                          durationAmount:
-                                            Number.isFinite(next) && next > 0
-                                              ? Math.floor(next)
-                                              : l.durationAmount,
-                                        }
-                                      : l,
-                                  ),
-                                );
-                              }}
-                            />
-                          </div>
-                          <div>
-                            <Label
-                              htmlFor={`sub-unit-${line.key}`}
-                              className="text-[11px] text-[var(--ink-muted)]"
-                            >
-                              Unit
-                            </Label>
-                            <Select
-                              id={`sub-unit-${line.key}`}
-                              className="!min-h-8 py-1 text-xs"
-                              value={line.durationUnit ?? "DAY"}
-                              onChange={(e) =>
-                                setCart((prev) =>
-                                  prev.map((l) =>
-                                    l.key === line.key
-                                      ? {
-                                          ...l,
-                                          durationUnit: parseDurationUnit(e.target.value),
-                                        }
-                                      : l,
-                                  ),
-                                )
-                              }
-                            >
-                              {DURATION_OPTIONS.map((opt) => (
-                                <option key={opt.value} value={opt.value}>
-                                  {opt.label}
-                                </option>
-                              ))}
-                            </Select>
-                          </div>
+                          {line.planType === "SESSIONS" ? (
+                            <div className="sm:col-span-2">
+                              <Label
+                                htmlFor={`sub-sessions-${line.key}`}
+                                className="text-[11px] text-[var(--ink-muted)]"
+                              >
+                                Sessions
+                              </Label>
+                              <Input
+                                id={`sub-sessions-${line.key}`}
+                                type="number"
+                                min="1"
+                                step="1"
+                                className="!min-h-8 py-1 text-xs"
+                                value={line.sessions ?? 1}
+                                onChange={(e) => {
+                                  const next = Number(e.target.value);
+                                  setCart((prev) =>
+                                    prev.map((l) =>
+                                      l.key === line.key
+                                        ? {
+                                            ...l,
+                                            sessions:
+                                              Number.isFinite(next) && next > 0
+                                                ? Math.floor(next)
+                                                : l.sessions,
+                                          }
+                                        : l,
+                                    ),
+                                  );
+                                }}
+                              />
+                            </div>
+                          ) : (
+                            <>
+                              <div>
+                                <Label
+                                  htmlFor={`sub-duration-${line.key}`}
+                                  className="text-[11px] text-[var(--ink-muted)]"
+                                >
+                                  Duration
+                                </Label>
+                                <Input
+                                  id={`sub-duration-${line.key}`}
+                                  type="number"
+                                  min="1"
+                                  step="1"
+                                  className="!min-h-8 py-1 text-xs"
+                                  value={line.durationAmount ?? 1}
+                                  onChange={(e) => {
+                                    const next = Number(e.target.value);
+                                    setCart((prev) =>
+                                      prev.map((l) =>
+                                        l.key === line.key
+                                          ? {
+                                              ...l,
+                                              durationAmount:
+                                                Number.isFinite(next) && next > 0
+                                                  ? Math.floor(next)
+                                                  : l.durationAmount,
+                                            }
+                                          : l,
+                                      ),
+                                    );
+                                  }}
+                                />
+                              </div>
+                              <div>
+                                <Label
+                                  htmlFor={`sub-unit-${line.key}`}
+                                  className="text-[11px] text-[var(--ink-muted)]"
+                                >
+                                  Unit
+                                </Label>
+                                <Select
+                                  id={`sub-unit-${line.key}`}
+                                  className="!min-h-8 py-1 text-xs"
+                                  value={line.durationUnit ?? "DAY"}
+                                  onChange={(e) =>
+                                    setCart((prev) =>
+                                      prev.map((l) =>
+                                        l.key === line.key
+                                          ? {
+                                              ...l,
+                                              durationUnit: parseDurationUnit(e.target.value),
+                                            }
+                                          : l,
+                                      ),
+                                    )
+                                  }
+                                >
+                                  {DURATION_OPTIONS.map((opt) => (
+                                    <option key={opt.value} value={opt.value}>
+                                      {opt.label}
+                                    </option>
+                                  ))}
+                                </Select>
+                              </div>
+                            </>
+                          )}
                         </div>
                       ) : null}
                     </div>
@@ -1373,6 +1469,53 @@ export function PosCart({
           nearExpiryDays={nearExpiryDays}
           embedded
         />
+      </Modal>
+
+      <Modal
+        open={showAttendanceModal}
+        onClose={() => setShowAttendanceModal(false)}
+        title="Add attendance"
+        description="Record attendance for one or more customers on a day."
+      >
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            const fd = new FormData(e.currentTarget);
+            setAttendanceError(null);
+            startAttendanceTransition(async () => {
+              try {
+                await createAttendance(fd);
+                setShowAttendanceModal(false);
+                setMessage("Attendance recorded.");
+                router.refresh();
+              } catch (err) {
+                setAttendanceError(
+                  err instanceof Error ? err.message : "Could not save attendance",
+                );
+              }
+            });
+          }}
+          className="space-y-4"
+        >
+          <AttendanceEntryFields customers={attendanceCustomers} />
+          {attendanceError ? (
+            <p className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">
+              {attendanceError}
+            </p>
+          ) : null}
+          <div className="flex justify-end gap-2 pt-2">
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => setShowAttendanceModal(false)}
+            >
+              Cancel
+            </Button>
+            <Button type="submit" disabled={attendancePending}>
+              {attendancePending ? "Saving…" : "Save attendance"}
+            </Button>
+          </div>
+        </form>
       </Modal>
     </div>
   );

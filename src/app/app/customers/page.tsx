@@ -11,9 +11,14 @@ import { FormDialog } from "@/components/form-dialog";
 import { BalancePayOffCell } from "@/components/balance-payoff-cell";
 import { getAccountFeatures } from "@/lib/account-features";
 import { prisma } from "@/lib/prisma";
-import { requirePermission } from "@/lib/session";
+import { canAccess, requirePermission } from "@/lib/session";
 import { PERMISSIONS } from "@/lib/permissions";
-import { formatDate, money, subscriptionStatusRowClass } from "@/lib/format";
+import {
+  formatDate,
+  hasLiveMembership,
+  money,
+  subscriptionStatusRowClass,
+} from "@/lib/format";
 import { Prisma } from "@prisma/client";
 
 const NEAR_EXPIRY_DAYS = 7;
@@ -79,19 +84,31 @@ export default async function CustomersPage({
   if (expiry === "subscribed") {
     and.push({
       isUnsubscribed: false,
-      subscriptionExpiryDate: { gte: now },
+      OR: [
+        { subscriptionSessionsLeft: null, subscriptionExpiryDate: { gte: now } },
+        { subscriptionSessionsLeft: { gt: 0 } },
+      ],
     });
   } else if (expiry === "near") {
     and.push({
       isUnsubscribed: false,
-      subscriptionExpiryDate: { gte: now, lte: nearExpiryCutoff },
+      OR: [
+        {
+          subscriptionSessionsLeft: null,
+          subscriptionExpiryDate: { gte: now, lte: nearExpiryCutoff },
+        },
+        { subscriptionSessionsLeft: { gt: 0, lte: 2 } },
+      ],
     });
   } else if (expiry === "unsubscribed") {
     and.push({
       OR: [
         { isUnsubscribed: true },
-        { subscriptionExpiryDate: null },
-        { subscriptionExpiryDate: { lt: now } },
+        { subscriptionSessionsLeft: { lte: 0 } },
+        {
+          subscriptionSessionsLeft: null,
+          OR: [{ subscriptionExpiryDate: null }, { subscriptionExpiryDate: { lt: now } }],
+        },
       ],
     });
   }
@@ -119,12 +136,7 @@ export default async function CustomersPage({
     }),
   ]);
 
-  const subscribedCount = customers.filter(
-    (c) =>
-      !c.isUnsubscribed &&
-      c.subscriptionExpiryDate != null &&
-      c.subscriptionExpiryDate >= now,
-  ).length;
+  const subscribedCount = customers.filter((c) => hasLiveMembership(c, now)).length;
   const unsubscribedCount = customers.length - subscribedCount;
   const haveBalanceCount = customers.filter((c) => Number(c.balance) > 0).length;
   const totalBalance = customers.reduce((sum, c) => sum + Number(c.balance), 0);
@@ -143,15 +155,17 @@ export default async function CustomersPage({
             <Link href="/app/customers/reports">
               <Button variant="secondary" icon={<IconReport />}>Reports</Button>
             </Link>
-            <FormDialog
-              title="New customer"
-              triggerLabel="+ New customer"
-              action={createCustomer}
-              submitLabel="Save customer"
-              size="lg"
-            >
-              <CustomerFormFields layout="dialog" />
-            </FormDialog>
+            {canAccess(session, PERMISSIONS.addCustomer) ? (
+              <FormDialog
+                title="New customer"
+                triggerLabel="+ New customer"
+                action={createCustomer}
+                submitLabel="Save customer"
+                size="lg"
+              >
+                <CustomerFormFields layout="dialog" />
+              </FormDialog>
+            ) : null}
           </>
         }
       />
@@ -275,6 +289,7 @@ export default async function CustomersPage({
                 subscriptionName: c.subscriptionName,
                 currentSubscriptionId: c.currentSubscriptionId,
                 nearExpiryDays,
+                sessionsLeft: c.subscriptionSessionsLeft,
               })}
             >
               <Td className="font-medium">{c.name}</Td>
@@ -288,7 +303,11 @@ export default async function CustomersPage({
                 />
               </Td>
               <Td>{c.subscriptionName ?? "—"}</Td>
-              <Td>{formatDate(c.subscriptionExpiryDate)}</Td>
+              <Td>
+                {c.subscriptionSessionsLeft != null
+                  ? `${c.subscriptionSessionsLeft} sessions left`
+                  : formatDate(c.subscriptionExpiryDate)}
+              </Td>
               <Td>{c.isActive ? "Yes" : "No"}</Td>
             </Tr>
           ))}

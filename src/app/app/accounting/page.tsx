@@ -20,7 +20,8 @@ import {
 } from "@/components/accounting-receipts-table";
 import { loadAccountingReceipts } from "@/lib/accounting-receipts";
 import { prisma } from "@/lib/prisma";
-import { requireSession } from "@/lib/session";
+import { canAccess, requireSession } from "@/lib/session";
+import { PERMISSIONS } from "@/lib/permissions";
 import {
   formatDate,
   isBalancePayOffReceipt,
@@ -30,9 +31,9 @@ import { EXCLUDE_PAYOFF_RECEIPTS } from "@/lib/sales-receipts";
 import { Prisma } from "@prisma/client";
 
 const TABS = [
-  { id: "receipts", label: "Receipts" },
-  { id: "suppliers", label: "Suppliers" },
-  { id: "cashdrawer", label: "Cash drawer" },
+  { id: "receipts", label: "Receipts", permission: PERMISSIONS.receiptsData },
+  { id: "suppliers", label: "Suppliers", permission: PERMISSIONS.suppliersData },
+  { id: "cashdrawer", label: "Cash drawer", permission: PERMISSIONS.cashDrawer },
 ] as const;
 
 type TabId = (typeof TABS)[number]["id"];
@@ -149,7 +150,16 @@ export default async function AccountingPage({
   const accountId = session.user.accountId;
   const sp = await searchParams;
   if (sp.tab === "purchases") redirect("/app/accounting/purchases");
-  const active: TabId = isTab(sp.tab) ? sp.tab : "receipts";
+  const allowedTabs = TABS.filter((t) => canAccess(session, t.permission));
+  if (allowedTabs.length === 0) {
+    redirect(
+      canAccess(session, PERMISSIONS.addPurchases)
+        ? "/app/accounting/purchases"
+        : "/app/home?error=forbidden",
+    );
+  }
+  const active: TabId =
+    isTab(sp.tab) && allowedTabs.some((t) => t.id === sp.tab) ? sp.tab : allowedTabs[0].id;
   const query = (sp.q ?? "").trim();
   const kindFilter =
     sp.kind === "sales" || sp.kind === "purchases" ? sp.kind : "all";

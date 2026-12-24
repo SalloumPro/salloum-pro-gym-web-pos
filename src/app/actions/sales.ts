@@ -6,6 +6,9 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { requireSession } from "@/lib/session";
 import { addDuration, nextInvoiceNumber } from "@/lib/codes";
+import { syncCustomerSessionsLeft } from "@/lib/attendance";
+import { canAccess } from "@/lib/session";
+import { PERMISSIONS } from "@/lib/permissions";
 
 export type SaleLineInput = {
   kind: "item" | "service" | "subscription" | "other";
@@ -16,6 +19,17 @@ export type SaleLineInput = {
   startDate?: string;
   durationAmount?: number;
   durationUnit?: string;
+  sessions?: number;
+};
+
+type SubscriptionForCustomer = {
+  id: string;
+  name: string;
+  planType: "DURATION" | "SESSIONS";
+  durationDays: number;
+  durationUnit: string;
+  sessions: number | null;
+  startDate: Date;
 };
 
 type SaleInput = {
@@ -75,13 +89,7 @@ async function buildDetailRows(
   const detailRows: Prisma.SalesDetailCreateWithoutSalesInvoiceInput[] = [];
   let subTotal = 0;
   let hasSubscription = false;
-  let subscriptionForCustomer: {
-    id: string;
-    name: string;
-    durationDays: number;
-    durationUnit: string;
-    startDate: Date;
-  } | null = null;
+  let subscriptionForCustomer: SubscriptionForCustomer | null = null;
 
   for (const [index, line] of lines.entries()) {
     const qtyRaw = Number(line.quantity);
@@ -166,14 +174,22 @@ async function buildDetailRows(
       subTotal += lineTotal;
       hasSubscription = true;
       const durationAmount = Number(line.durationAmount);
+      const sessions = Number(line.sessions);
       subscriptionForCustomer = {
         id: plan.id,
         name: plan.name,
+        planType: plan.planType,
         durationDays:
           Number.isFinite(durationAmount) && durationAmount > 0
             ? Math.floor(durationAmount)
             : plan.durationDays,
         durationUnit: parseDurationUnit(line.durationUnit, plan.durationUnit),
+        sessions:
+          plan.planType === "SESSIONS"
+            ? Number.isFinite(sessions) && sessions > 0
+              ? Math.floor(sessions)
+              : Math.max(1, plan.sessionsCount)
+            : null,
         startDate: parseStartDate(line.startDate),
       };
       detailRows.push({
@@ -310,7 +326,7 @@ async function refreshCustomerCurrentPlan(
       customerId,
       isDeleted: false,
     },
-    orderBy: [{ expiryDate: "desc" }, { updatedAt: "desc" }],
+    orderBy: [{ createdAt: "desc" }, { updatedAt: "desc" }],
   });
 
   await tx.customer.update({
@@ -331,6 +347,7 @@ async function refreshCustomerCurrentPlan(
           isUnsubscribed: true,
         },
   });
+  await syncCustomerSessionsLeft(tx, accountId, customerId);
 }
 
 async function findCustomerSubscriptionIdByInvoice(
@@ -383,13 +400,7 @@ async function syncCustomerSubscription(
   accountId: string,
   userId: string,
   customerId: string | null,
-  subscriptionForCustomer: {
-    id: string;
-    name: string;
-    durationDays: number;
-    durationUnit: string;
-    startDate: Date;
-  } | null,
+  subscriptionForCustomer: SubscriptionForCustomer | null,
   editContext: SaleEditContext | null,
   salesInvoiceId?: string | null,
 ) {
@@ -397,11 +408,18 @@ async function syncCustomerSubscription(
   const previousCustomerId = editContext?.previousCustomerId ?? null;
 
   if (customerId && subscriptionForCustomer) {
-    const expiry = addDuration(
-      subscriptionForCustomer.startDate,
-      subscriptionForCustomer.durationDays,
-      subscriptionForCustomer.durationUnit,
-    );
+    const isSessions = subscriptionForCustomer.planType === "SESSIONS";
+    const expiry = isSessions
+      ? null
+      : addDuration(
+          subscriptionForCustomer.startDate,
+          subscriptionForCustomer.durationDays,
+          subscriptionForCustomer.durationUnit,
+        );
+    const planFields = {
+      planType: subscriptionForCustomer.planType,
+      totalSessions: subscriptionForCustomer.sessions,
+    };
 
     await tx.customer.update({
       where: { id: customerId },
@@ -448,6 +466,7 @@ async function syncCustomerSubscription(
           customerId,
           subscriptionId: subscriptionForCustomer.id,
           subscriptionName: subscriptionForCustomer.name,
+          ...planFields,
           expiryDate: expiry,
           createdAt: subscriptionForCustomer.startDate,
           updatedBy: userId,
@@ -458,6 +477,10 @@ async function syncCustomerSubscription(
       if (salesInvoiceId) {
         await linkCustomerSubscriptionToInvoice(tx, existingRecord.id, salesInvoiceId);
       }
+      await syncCustomerSessionsLeft(tx, accountId, customerId);
+      if (previousCustomerId && previousCustomerId !== customerId) {
+        await syncCustomerSessionsLeft(tx, accountId, previousCustomerId);
+      }
       return;
     }
 
@@ -467,6 +490,7 @@ async function syncCustomerSubscription(
         customerId,
         subscriptionId: subscriptionForCustomer.id,
         subscriptionName: subscriptionForCustomer.name,
+        ...planFields,
         expiryDate: expiry,
         createdBy: userId,
         createdAt: subscriptionForCustomer.startDate,
@@ -475,6 +499,7 @@ async function syncCustomerSubscription(
     if (salesInvoiceId) {
       await linkCustomerSubscriptionToInvoice(tx, created.id, salesInvoiceId);
     }
+    await syncCustomerSessionsLeft(tx, accountId, customerId);
     return;
   }
 
@@ -520,13 +545,7 @@ async function applySaleEffects(
   paymentMethod: PaymentMethod,
   subTotal: number,
   lines: SaleLineInput[],
-  subscriptionForCustomer: {
-    id: string;
-    name: string;
-    durationDays: number;
-    durationUnit: string;
-    startDate: Date;
-  } | null,
+  subscriptionForCustomer: SubscriptionForCustomer | null,
   editContext: SaleEditContext | null = null,
 ) {
   for (const line of lines) {
@@ -575,6 +594,7 @@ function revalidateSalePaths(customerId: string | null) {
   revalidatePath("/app/subscriptions", "layout");
   revalidatePath("/app/items", "layout");
   revalidatePath("/app/services", "layout");
+  revalidatePath("/app/attendance");
   if (customerId) revalidatePath(`/app/customers/${customerId}`);
 }
 
@@ -604,12 +624,21 @@ export async function createSaleAction(input: SaleInput) {
   let saleNotes =
     input.paymentMethod === "PAY_OFF" ? BALANCE_PAYOFF_NOTES : notes?.trim() || null;
 
+  const canDoCredit = canAccess(session, PERMISSIONS.doDebts);
+
   if (invoiceId) {
     const existing = await prisma.salesInvoice.findFirst({
       where: { id: invoiceId, accountId, isDeleted: false },
       include: { details: { where: { isDeleted: false } } },
     });
     if (!existing) throw new Error("Receipt not found");
+    if (
+      paymentMethod === PaymentMethod.CREDIT &&
+      existing.paymentMethod !== PaymentMethod.CREDIT &&
+      !canDoCredit
+    ) {
+      throw new Error("You don't have permission to make credit sales");
+    }
 
     // Keep balance pay-off receipts marked as OTHER + pay-off notes.
     if (
@@ -666,6 +695,10 @@ export async function createSaleAction(input: SaleInput) {
       revalidateSalePaths(existing.customerId);
     }
     return { id: existing.id, invoiceNumber: existing.invoiceNumber };
+  }
+
+  if (paymentMethod === PaymentMethod.CREDIT && !canDoCredit) {
+    throw new Error("You don't have permission to make credit sales");
   }
 
   const invoiceNumber = await nextInvoiceNumber(accountId);

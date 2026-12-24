@@ -3,6 +3,7 @@ import { CustomerProfileView } from "@/components/customer-profile-view";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/session";
 import { PERMISSIONS } from "@/lib/permissions";
+import { subscriptionSessionsLeft } from "@/lib/attendance";
 
 export default async function CustomerDetailPage({
   params,
@@ -18,6 +19,7 @@ export default async function CustomerDetailPage({
       subscriptions: {
         where: { isDeleted: false },
         orderBy: { createdAt: "desc" },
+        include: { _count: { select: { attendances: { where: { isDeleted: false } } } } },
       },
       salesInvoices: {
         where: { isDeleted: false },
@@ -65,6 +67,7 @@ export default async function CustomerDetailPage({
         expiryDate: s.expiryDate?.toISOString() ?? null,
         isUnsubscribed: s.isUnsubscribed,
         createdAt: s.createdAt.toISOString(),
+        sessionsLeft: subscriptionSessionsLeft(s),
       }))}
       receipts={customer.salesInvoices.map((inv) => ({
         id: inv.id,

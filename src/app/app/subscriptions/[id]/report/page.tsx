@@ -12,9 +12,10 @@ import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/session";
 import { PERMISSIONS } from "@/lib/permissions";
 import {
-  formatDate,
   formatDateTime,
   formatPaymentMethod,
+  hasLiveMembership,
+  membershipExpiryLabel,
   money,
 } from "@/lib/format";
 import { getStoreReportBranding } from "@/lib/store-branding";
@@ -64,11 +65,20 @@ function ProfileFieldGroup({
   );
 }
 
-function customerStatusLabel(expiryDate: Date | null, isUnsubscribed: boolean) {
+function customerStatusLabel(
+  expiryDate: Date | null,
+  isUnsubscribed: boolean,
+  sessionsLeft: number | null,
+) {
   const now = new Date();
   const nearCutoff = new Date(now.getTime() + NEAR_EXPIRY_DAYS * 24 * 60 * 60 * 1000);
 
-  if (isUnsubscribed || !expiryDate || expiryDate < now) return "Unsubscribed";
+  if (isUnsubscribed) return "Unsubscribed";
+  if (sessionsLeft != null) {
+    if (sessionsLeft <= 0) return "Unsubscribed";
+    return sessionsLeft <= 2 ? "Near expiry" : "Subscribed";
+  }
+  if (!expiryDate || expiryDate < now) return "Unsubscribed";
   if (expiryDate <= nearCutoff) return "Near expiry";
   return "Subscribed";
 }
@@ -127,19 +137,12 @@ export default async function SubscriptionPlanReportPage({
     now.getTime() + NEAR_EXPIRY_DAYS * 24 * 60 * 60 * 1000,
   );
   const customers = plan.customersCurrent;
-  const subscribedCount = customers.filter(
-    (c) =>
-      !c.isUnsubscribed &&
-      c.subscriptionExpiryDate != null &&
-      c.subscriptionExpiryDate >= now,
-  ).length;
-  const nearExpiryCount = customers.filter(
-    (c) =>
-      !c.isUnsubscribed &&
-      c.subscriptionExpiryDate != null &&
-      c.subscriptionExpiryDate >= now &&
-      c.subscriptionExpiryDate <= nearExpiryCutoff,
-  ).length;
+  const subscribedCount = customers.filter((c) => hasLiveMembership(c, now)).length;
+  const nearExpiryCount = customers.filter((c) => {
+    if (!hasLiveMembership(c, now)) return false;
+    if (c.subscriptionSessionsLeft != null) return c.subscriptionSessionsLeft <= 2;
+    return c.subscriptionExpiryDate != null && c.subscriptionExpiryDate <= nearExpiryCutoff;
+  }).length;
   const unsubscribedCount = customers.length - subscribedCount;
   const salesTotal = receipts.reduce((sum, r) => sum + Number(r.lineTotal), 0);
 
@@ -150,7 +153,9 @@ export default async function SubscriptionPlanReportPage({
   ];
 
   const pricingFields = [
-    { label: "Duration", value: durationLabel(plan.durationDays, plan.durationUnit) },
+    plan.planType === "SESSIONS"
+      ? { label: "Sessions", value: String(plan.sessionsCount) }
+      : { label: "Duration", value: durationLabel(plan.durationDays, plan.durationUnit) },
     { label: "Sale price", value: money(plan.salePrice) },
     { label: "Unit", value: plan.unitName },
   ];
@@ -219,8 +224,14 @@ export default async function SubscriptionPlanReportPage({
                   {c.name}
                 </Td>
                 <Td>{c.phone ?? "—"}</Td>
-                <Td>{customerStatusLabel(c.subscriptionExpiryDate, c.isUnsubscribed)}</Td>
-                <Td>{formatDate(c.subscriptionExpiryDate)}</Td>
+                <Td>
+                  {customerStatusLabel(
+                    c.subscriptionExpiryDate,
+                    c.isUnsubscribed,
+                    c.subscriptionSessionsLeft,
+                  )}
+                </Td>
+                <Td>{membershipExpiryLabel(c)}</Td>
                 <Td>{c.isActive ? "Yes" : "No"}</Td>
               </Tr>
             ))}

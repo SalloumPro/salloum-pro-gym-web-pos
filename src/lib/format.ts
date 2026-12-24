@@ -74,12 +74,36 @@ export function contrastTextColor(hex: string): "#111827" | "#ffffff" {
   return luminance > 0.36 ? "#111827" : "#ffffff";
 }
 
+/** Live membership: unexpired duration plan, or session plan with sessions left. */
+export function hasLiveMembership(c: {
+  isUnsubscribed: boolean;
+  subscriptionExpiryDate: Date | null;
+  subscriptionSessionsLeft?: number | null;
+}, now = new Date()) {
+  if (c.isUnsubscribed) return false;
+  if (c.subscriptionSessionsLeft != null) return c.subscriptionSessionsLeft > 0;
+  return c.subscriptionExpiryDate != null && c.subscriptionExpiryDate >= now;
+}
+
+export function membershipExpiryLabel(c: {
+  subscriptionExpiryDate: Date | string | null;
+  subscriptionSessionsLeft?: number | null;
+}) {
+  if (c.subscriptionSessionsLeft != null) {
+    const n = c.subscriptionSessionsLeft;
+    return `${n} session${n === 1 ? "" : "s"} left`;
+  }
+  return formatDate(c.subscriptionExpiryDate);
+}
+
 export function subscriptionStatusRowClass(input: {
   expiryDate?: Date | string | null;
   isUnsubscribed?: boolean;
   subscriptionName?: string | null;
   currentSubscriptionId?: string | null;
   nearExpiryDays?: number;
+  /** Set for session-based plans; status then follows remaining sessions. */
+  sessionsLeft?: number | null;
 }) {
   const {
     expiryDate,
@@ -87,12 +111,23 @@ export function subscriptionStatusRowClass(input: {
     subscriptionName = null,
     currentSubscriptionId = null,
     nearExpiryDays = 7,
+    sessionsLeft = null,
   } = input;
 
   const neverSubscribed =
     !subscriptionName && !currentSubscriptionId && (expiryDate == null || expiryDate === "");
   if (neverSubscribed || isUnsubscribed) {
     return "bg-[var(--sub-color-unsubscribed,#e5e7eb)] [&_td]:!text-[var(--sub-fg-unsubscribed,#111827)] hover:brightness-95";
+  }
+
+  if (sessionsLeft != null) {
+    if (sessionsLeft <= 0) {
+      return "bg-[var(--sub-color-expired,#fecaca)] [&_td]:!text-[var(--sub-fg-expired,#111827)] hover:brightness-95";
+    }
+    if (sessionsLeft <= 2) {
+      return "bg-[var(--sub-color-near,#fef9c3)] [&_td]:!text-[var(--sub-fg-near,#111827)] hover:brightness-95";
+    }
+    return "bg-[var(--sub-color-subscribed,#dcfce7)] [&_td]:!text-[var(--sub-fg-subscribed,#111827)] hover:brightness-95";
   }
 
   const now = new Date();

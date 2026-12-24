@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { Select } from "@/components/ui/input";
-import { cn, formatDate } from "@/lib/format";
+import { cn, membershipExpiryLabel } from "@/lib/format";
 import {
   type SubscriptionSortKey,
   sortCustomerSubscriptions,
@@ -16,21 +16,32 @@ export type CustomerSubscriptionRow = {
   expiryDate: string | null;
   isUnsubscribed: boolean;
   createdAt: string;
+  sessionsLeft?: number | null;
 };
 
-function subscriptionStatus(expiryDate: string | null, isUnsubscribed: boolean) {
+function subscriptionStatus(
+  expiryDate: string | null,
+  isUnsubscribed: boolean,
+  sessionsLeft?: number | null,
+) {
   const now = new Date();
   const nearCutoff = new Date(now.getTime() + NEAR_EXPIRY_DAYS * 24 * 60 * 60 * 1000);
   const expiry = expiryDate ? new Date(expiryDate) : null;
+  const bySessions = sessionsLeft != null;
 
-  if (isUnsubscribed || !expiry || Number.isNaN(expiry.getTime()) || expiry < now) {
+  if (
+    isUnsubscribed ||
+    (bySessions
+      ? sessionsLeft <= 0
+      : !expiry || Number.isNaN(expiry.getTime()) || expiry < now)
+  ) {
     return {
       label: "Expired",
       className: "border-red-300 bg-red-200/80 text-red-950",
       dateClassName: "text-red-800",
     };
   }
-  if (expiry <= nearCutoff) {
+  if (bySessions ? sessionsLeft <= 2 : expiry! <= nearCutoff) {
     return {
       label: "Near expiry",
       className: "border-yellow-300 bg-yellow-100 text-yellow-950",
@@ -95,7 +106,7 @@ export function CustomerSubscriptionsList({
           <p className="text-sm text-[var(--ink-muted)]">No subscription history.</p>
         ) : (
           sorted.map((s) => {
-            const status = subscriptionStatus(s.expiryDate, s.isUnsubscribed);
+            const status = subscriptionStatus(s.expiryDate, s.isUnsubscribed, s.sessionsLeft);
             return (
               <div
                 key={s.id}
@@ -109,7 +120,10 @@ export function CustomerSubscriptionsList({
                   <p className="text-xs opacity-80">{status.label}</p>
                 </div>
                 <span className={cn("shrink-0 font-medium", status.dateClassName)}>
-                  {formatDate(s.expiryDate)}
+                  {membershipExpiryLabel({
+                    subscriptionExpiryDate: s.expiryDate,
+                    subscriptionSessionsLeft: s.sessionsLeft,
+                  })}
                 </span>
               </div>
             );

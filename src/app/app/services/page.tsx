@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input, Label, Select } from "@/components/ui/input";
 import { createService } from "@/app/actions/catalog";
 import { prisma } from "@/lib/prisma";
-import { requirePermission } from "@/lib/session";
+import { canAccess, requirePermission } from "@/lib/session";
 import { PERMISSIONS } from "@/lib/permissions";
 import { getServiceCategoryNames } from "@/lib/service-categories";
 import { money } from "@/lib/format";
@@ -63,7 +63,9 @@ export default async function ServicesPage({
             <Link href="/app/services/reports">
               <Button variant="secondary" icon={<IconReport />}>Reports</Button>
             </Link>
-            <NewServiceDialog categoryNames={categoryNames} />
+            {canAccess(session, PERMISSIONS.addService) ? (
+              <NewServiceDialog categoryNames={categoryNames} />
+            ) : null}
           </>
         }
       />

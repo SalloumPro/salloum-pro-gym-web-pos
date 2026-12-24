@@ -204,6 +204,22 @@ export async function updateService(formData: FormData) {
   revalidatePath("/app/services/reports");
 }
 
+function parsePlanTerms(formData: FormData) {
+  const planType = formData.get("planType") === "SESSIONS" ? "SESSIONS" : "DURATION";
+  const durationDays = Number(formData.get("durationDays") ?? 30);
+  if (planType === "SESSIONS") {
+    const sessionsCount = Number(formData.get("sessionsCount") ?? 0);
+    if (!Number.isInteger(sessionsCount) || sessionsCount <= 0) {
+      throw new Error("Sessions must be a whole number greater than zero");
+    }
+    return { planType, sessionsCount, durationDays: Number.isFinite(durationDays) ? durationDays : 30 } as const;
+  }
+  if (!Number.isFinite(durationDays) || durationDays <= 0) {
+    throw new Error("Duration must be greater than zero");
+  }
+  return { planType, sessionsCount: 0, durationDays: Math.floor(durationDays) } as const;
+}
+
 export async function createSubscription(formData: FormData) {
   const session = await requirePermission(PERMISSIONS.addSubscription);
   const accountId = session.user.accountId;
@@ -225,7 +241,7 @@ export async function createSubscription(formData: FormData) {
       name,
       description: name,
       categoryId,
-      durationDays: Number(formData.get("durationDays") ?? 30),
+      ...parsePlanTerms(formData),
       durationUnit,
       salePrice: Number(formData.get("salePrice") ?? 0),
       createdBy: session.user.id,
@@ -257,7 +273,7 @@ export async function updateSubscription(formData: FormData) {
       name,
       description: name,
       categoryId,
-      durationDays: Number(formData.get("durationDays") ?? 30),
+      ...parsePlanTerms(formData),
       durationUnit,
       salePrice: Number(formData.get("salePrice") ?? 0),
       isActive: formData.get("isActive") === "on",

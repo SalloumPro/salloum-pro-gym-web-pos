@@ -2,6 +2,7 @@ import type { CSSProperties } from "react";
 import { AppSidebar } from "@/components/app-sidebar";
 import { getAccountFeatures } from "@/lib/account-features";
 import { contrastTextColor } from "@/lib/format";
+import { grantedPermissionCodes } from "@/lib/permissions";
 import { requireSession } from "@/lib/session";
 import { SignOutButton } from "./sign-out-button";
 
@@ -32,6 +33,7 @@ export default async function AppLayout({
         accountName={session.user.accountName}
         displayName={session.user.name ?? session.user.username}
         isPlatform={session.user.isPlatform}
+        permissions={grantedPermissionCodes(session.user)}
         signOutSlot={
           <SignOutButton
             variant="ghost"

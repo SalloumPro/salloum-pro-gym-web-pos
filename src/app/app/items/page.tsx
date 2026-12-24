@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input, Label, Select, TextArea } from "@/components/ui/input";
 import { createItem } from "@/app/actions/catalog";
 import { prisma } from "@/lib/prisma";
-import { requirePermission } from "@/lib/session";
+import { canAccess, requirePermission } from "@/lib/session";
 import { PERMISSIONS } from "@/lib/permissions";
 import { getItemCategoryNames } from "@/lib/item-categories";
 import { EXCLUDE_PAYOFF_RECEIPTS } from "@/lib/sales-receipts";
@@ -107,7 +107,9 @@ export default async function ItemsPage({
             <Link href="/app/items/reports">
               <Button variant="secondary" icon={<IconReport />}>Reports</Button>
             </Link>
-            <NewItemDialog categoryNames={categoryNames} />
+            {canAccess(session, PERMISSIONS.addItem) ? (
+              <NewItemDialog categoryNames={categoryNames} />
+            ) : null}
           </>
         }
       />
