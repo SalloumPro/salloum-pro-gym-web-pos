@@ -78,6 +78,13 @@ function toDateTimeLocalValue(value?: string | Date | null) {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
+function dateTimeLocalToIso(value: string) {
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  const d = new Date(trimmed);
+  return Number.isNaN(d.getTime()) ? trimmed : d.toISOString();
+}
+
 function parsePayment(raw: string): PaymentMethod {
   return raw === "WISH" || raw === "CREDIT" ? raw : "CASH";
 }
@@ -340,7 +347,7 @@ export function PurchaseCart({
           supplierId: supplierId || null,
           paymentMethod,
           invoiceId: editingId,
-          invoiceDate: invoiceDateTime,
+          invoiceDate: dateTimeLocalToIso(invoiceDateTime),
           lines: cart.map((l) => ({
             kind: l.kind,
             id: l.id,
