@@ -640,7 +640,6 @@ export function PosCart({
                 className="inline-flex items-center gap-2 rounded-xl border border-[var(--line)] bg-[var(--surface-2)]/80 px-2.5 py-2 text-xs font-semibold text-[var(--ink)] transition hover:border-[var(--brand)]/50 hover:bg-[var(--brand-soft)] hover:text-[var(--brand)] sm:px-3"
               >
                 <IconCalendarCheck className="h-4 w-4 text-[var(--brand)]" />
-                <span className="hidden sm:inline">Attendance</span>
               </button>
             ) : null}
             {canViewRecentReceipts ? (

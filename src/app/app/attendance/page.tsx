@@ -1,9 +1,12 @@
+import Link from "next/link";
 import { PageHeader } from "@/components/page-header";
 import { SummaryStrip } from "@/components/summary-strip";
 import { FormDialog } from "@/components/form-dialog";
 import { Button } from "@/components/ui/button";
 import { Input, Label, Select, TextArea } from "@/components/ui/input";
+import { IconReport } from "@/components/icons";
 import { AttendanceEntryFields } from "@/components/attendance-entry-fields";
+import { AttendanceFilterForm } from "@/components/attendance-filter-form";
 import { AttendanceTable, type AttendanceRow } from "@/components/attendance-table";
 import { createAttendance, updateAttendance } from "@/app/actions/attendance";
 import { prisma } from "@/lib/prisma";
@@ -107,6 +110,7 @@ export default async function AttendancePage({
   if (sp.to) keepParams.set("to", sp.to);
   if (query) keepParams.set("q", query);
   const listHref = `/app/attendance${keepParams.size ? `?${keepParams.toString()}` : ""}`;
+  const reportHref = `/app/attendance/reports${keepParams.size ? `?${keepParams.toString()}` : ""}`;
   const editHref = (id: string) => {
     const params = new URLSearchParams(keepParams);
     params.set("edit", id);
@@ -120,6 +124,7 @@ export default async function AttendancePage({
     let expired = false;
     if (plan?.planType === "SESSIONS") {
       const left = Math.max(0, (plan.totalSessions ?? 0) - (sessionOrder.get(a.id) ?? 0));
+      expired = left <= 0;
       remainingLabel = `${left} ${left === 1 ? "session" : "sessions"}`;
       remainingSort = left;
     } else if (plan?.expiryDate) {
@@ -137,6 +142,7 @@ export default async function AttendancePage({
       remainingLabel,
       remainingSort,
       expired,
+      notes: a.notes ?? "",
       editHref: editHref(a.id),
     };
   });
@@ -150,49 +156,38 @@ export default async function AttendancePage({
         title="Attendance Sheet"
         description="Record member attendance and track remaining sessions or days."
         actions={
-          <FormDialog
-            title="Add attendance"
-            description="Record attendance for one or more customers on a day."
-            triggerLabel="+ Add attendance"
-            action={createAttendance}
-            submitLabel="Save attendance"
-            size="lg"
-          >
-            <AttendanceEntryFields
-              customers={customers.map((c) => ({
-                id: c.id,
-                name: c.name,
-                code: c.code,
-                planLabel: c.subscriptionName
-                  ? c.subscriptionSessionsLeft != null
-                    ? `${c.subscriptionName} · ${c.subscriptionSessionsLeft} left`
-                    : c.subscriptionName
-                  : null,
-              }))}
-            />
-          </FormDialog>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link href={reportHref}>
+              <Button variant="outline" icon={<IconReport />}>
+                Reports
+              </Button>
+            </Link>
+            <FormDialog
+              title="Add attendance"
+              description="Record attendance for one or more customers on a day."
+              triggerLabel="+ Add attendance"
+              action={createAttendance}
+              submitLabel="Save attendance"
+              size="lg"
+            >
+              <AttendanceEntryFields
+                customers={customers.map((c) => ({
+                  id: c.id,
+                  name: c.name,
+                  code: c.code,
+                  planLabel: c.subscriptionName
+                    ? c.subscriptionSessionsLeft != null
+                      ? `${c.subscriptionName} · ${c.subscriptionSessionsLeft} left`
+                      : c.subscriptionName
+                    : null,
+                }))}
+              />
+            </FormDialog>
+          </div>
         }
       />
 
-      <form className="mb-4 grid gap-2 rounded-xl border border-[var(--line)] bg-[var(--surface)] p-3 sm:grid-cols-2 lg:grid-cols-4">
-        <div>
-          <Label htmlFor="from">From</Label>
-          <Input id="from" name="from" type="date" defaultValue={sp.from ?? ""} />
-        </div>
-        <div>
-          <Label htmlFor="to">To</Label>
-          <Input id="to" name="to" type="date" defaultValue={sp.to ?? ""} />
-        </div>
-        <div>
-          <Label htmlFor="q">Customer</Label>
-          <Input id="q" name="q" defaultValue={query} placeholder="Name, code, or phone…" />
-        </div>
-        <div className="flex items-end">
-          <Button type="submit" variant="secondary" className="w-full sm:w-auto">
-            Apply filters
-          </Button>
-        </div>
-      </form>
+      <AttendanceFilterForm from={sp.from ?? ""} to={sp.to ?? ""} q={query} />
 
       <SummaryStrip
         items={[

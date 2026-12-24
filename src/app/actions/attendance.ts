@@ -8,7 +8,6 @@ import {
   attendanceDateFromInput,
   findPlanForAttendance,
   syncCustomerSessionsLeft,
-  usedSessions,
 } from "@/lib/attendance";
 
 function revalidateAttendance(customerIds: string[]) {
@@ -46,21 +45,10 @@ export async function createAttendance(formData: FormData) {
     });
     if (customers.length !== customerIds.length) throw new Error("Customer not found");
 
-    const exhausted: string[] = [];
     const rows: { customerId: string; customerSubscriptionId: string | null }[] = [];
     for (const customer of customers) {
       const plan = await findPlanForAttendance(tx, accountId, customer.id, attendanceDate);
-      if (plan?.planType === "SESSIONS") {
-        const used = await usedSessions(tx, plan.id);
-        if (used >= (plan.totalSessions ?? 0)) {
-          exhausted.push(customer.name);
-          continue;
-        }
-      }
       rows.push({ customerId: customer.id, customerSubscriptionId: plan?.id ?? null });
-    }
-    if (exhausted.length) {
-      throw new Error(`No sessions left for: ${exhausted.join(", ")}`);
     }
 
     await tx.attendance.createMany({
@@ -101,12 +89,6 @@ export async function updateAttendance(formData: FormData) {
     if (!customer) throw new Error("Customer not found");
 
     const plan = await findPlanForAttendance(tx, accountId, customer.id, attendanceDate);
-    if (plan?.planType === "SESSIONS") {
-      const used = await usedSessions(tx, plan.id, existing.id);
-      if (used >= (plan.totalSessions ?? 0)) {
-        throw new Error(`No sessions left for: ${customer.name}`);
-      }
-    }
 
     await tx.attendance.update({
       where: { id: existing.id },

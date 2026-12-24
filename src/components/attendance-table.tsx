@@ -15,6 +15,7 @@ export type AttendanceRow = {
   remainingLabel: string;
   remainingSort: number;
   expired: boolean;
+  notes: string;
   editHref: string;
 };
 
@@ -97,14 +98,17 @@ export function AttendanceTable({
       </div>
 
       <DataTable
-        columns={["", "Customer", "Date", "Plan", "Remaining"]}
+        columns={["", "Customer", "Date", "Plan", "Remaining", "Note"]}
         empty={rows.length === 0}
       >
         {rows.map((r) => (
           <Tr
             key={r.id}
             href={r.editHref}
-            className={editingId === r.id ? "bg-[var(--brand-soft)]" : undefined}
+            className={cn(
+              r.expired && "bg-rose-500/15 hover:bg-rose-500/20",
+              editingId === r.id && "bg-[var(--brand-soft)]",
+            )}
           >
             <Td className="w-10">
               <span data-row-stop>
@@ -126,6 +130,7 @@ export function AttendanceTable({
             >
               {r.remainingLabel}
             </Td>
+            <Td>{r.notes || "—"}</Td>
           </Tr>
         ))}
       </DataTable>

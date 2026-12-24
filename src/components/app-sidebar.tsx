@@ -31,9 +31,9 @@ type Icon = ComponentType<SVGProps<SVGSVGElement>>;
 
 const nav: { href: string; label: string; icon: Icon; permission?: PermissionCode }[] = [
   { href: "/app/home", label: "Home", icon: IconHome },
+  { href: "/app/attendance", label: "Attendance Sheet", icon: IconCalendarCheck, permission: PERMISSIONS.attendanceData },
   { href: "/app/customers", label: "Customers", icon: IconUsers, permission: PERMISSIONS.customersData },
   { href: "/app/subscriptions", label: "Subscriptions", icon: IconPulse, permission: PERMISSIONS.subscriptionsData },
-  { href: "/app/attendance", label: "Attendance Sheet", icon: IconCalendarCheck, permission: PERMISSIONS.attendanceData },
   { href: "/app/items", label: "Items", icon: IconBox, permission: PERMISSIONS.itemsData },
   { href: "/app/services", label: "Services", icon: IconDumbbell, permission: PERMISSIONS.servicesData },
   { href: "/app/accounting", label: "Accounting", icon: IconWallet },
