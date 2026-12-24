@@ -33,7 +33,6 @@ export function LoginForm() {
           <Input
             id="username"
             name="username"
-            placeholder="admin"
             autoComplete="username"
             required
             className="min-h-12 pl-10"
@@ -48,7 +47,6 @@ export function LoginForm() {
             id="password"
             name="password"
             type={showPassword ? "text" : "password"}
-            placeholder="••••••••"
             autoComplete="current-password"
             required
             className="min-h-12 pl-10 pr-11"
