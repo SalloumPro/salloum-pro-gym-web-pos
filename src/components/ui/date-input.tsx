@@ -147,19 +147,20 @@ export const DateInput = forwardRef<
         placeholder={placeholder ?? "dd/mm/yyyy"}
         pattern="\d{2}/\d{2}/\d{4}"
         title="dd/mm/yyyy"
-        className={cn(fieldBaseClass, "min-h-10 pr-10", className)}
+        onClick={openPicker}
+        className={cn(fieldBaseClass, "min-h-10 cursor-pointer pr-10", className)}
       />
       <input
         ref={nativePickerRef}
         type="date"
         tabIndex={-1}
-        aria-hidden="true"
+        aria-label={ariaLabel ?? "Pick a date"}
         value={currentIso}
         min={min}
         max={max}
         disabled={disabled}
         onChange={handleNativePickerChange}
-        className="pointer-events-none absolute inset-0 h-0 w-0 opacity-0"
+        className="pointer-events-none absolute inset-0 h-0 w-0 opacity-0 pointer-coarse:pointer-events-auto pointer-coarse:z-10 pointer-coarse:h-full pointer-coarse:w-full pointer-coarse:cursor-pointer pointer-coarse:text-base"
       />
       <button
         type="button"
