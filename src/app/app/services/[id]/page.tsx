@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PageHeader } from "@/components/page-header";
 import { SummaryStrip } from "@/components/summary-strip";
+import { IconArrowLeft, IconReport } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
 import { CategoryCombobox } from "@/components/category-combobox";
@@ -76,10 +77,10 @@ export default async function ServiceDetailPage({
         actions={
           <div className="flex flex-wrap gap-2">
             <Link href={`/app/services/${service.id}/report`}>
-              <Button variant="secondary">Report</Button>
+              <Button variant="secondary" icon={<IconReport />}>Report</Button>
             </Link>
             <Link href="/app/services">
-              <Button variant="outline">Back</Button>
+              <Button variant="outline" icon={<IconArrowLeft />}>Back</Button>
             </Link>
             {!hasRelatedReceipts ? <DeleteServiceButton id={service.id} /> : null}
           </div>

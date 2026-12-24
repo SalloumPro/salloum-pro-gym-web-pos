@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { PageHeader } from "@/components/page-header";
 import { DataTable, Td, Tr } from "@/components/data-table";
 import { SummaryStrip } from "@/components/summary-strip";
+import { IconArrowLeft, IconReceipt, IconUser } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/session";
@@ -52,14 +53,14 @@ export default async function ReceiptDetailPage({
           <div className="flex flex-wrap gap-2">
             {receipt.customer ? (
               <Link href={`/app/customers/${receipt.customer.id}`}>
-                <Button variant="secondary">Customer</Button>
+                <Button variant="secondary" icon={<IconUser />}>Customer</Button>
               </Link>
             ) : null}
             <Link href={`/app/home?receipt=${receipt.id}`}>
-              <Button variant="secondary">Open in POS</Button>
+              <Button variant="secondary" icon={<IconReceipt />}>Open in POS</Button>
             </Link>
             <Link href="/app/accounting?tab=receipts">
-              <Button variant="outline">Back</Button>
+              <Button variant="outline" icon={<IconArrowLeft />}>Back</Button>
             </Link>
           </div>
         }

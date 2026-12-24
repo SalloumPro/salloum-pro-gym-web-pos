@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { PageHeader } from "@/components/page-header";
 import { DataTable, Td, Tr } from "@/components/data-table";
 import { SummaryStrip } from "@/components/summary-strip";
+import { IconReport } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Input, Label, Select, TextArea } from "@/components/ui/input";
 import {
@@ -283,7 +284,7 @@ export default async function AccountingPage({
         actions={
           <>
             <Link href={reportHref}>
-              <Button variant="secondary">Report</Button>
+              <Button variant="secondary" icon={<IconReport />}>Report</Button>
             </Link>
             {active === "suppliers" ? <NewSupplierDialog /> : null}
             {active === "cashdrawer" ? (

@@ -2,7 +2,6 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { computeSalesProfit } from "@/lib/fifo-profit";
 import { formatPaymentMethod, isBalancePayOffReceipt } from "@/lib/format";
-import { EXCLUDE_PAYOFF_RECEIPTS } from "@/lib/sales-receipts";
 
 export type ReceiptsFilter = {
   q?: string;
@@ -105,7 +104,6 @@ export async function loadAccountingReceipts(accountId: string, filter: Receipts
     accountId,
     isDeleted: false,
     paymentMethod: { in: ["CASH", "CREDIT", "WISH", "CARD", "BANK_TRANSFER", "MIXED", "OTHER"] },
-    AND: [EXCLUDE_PAYOFF_RECEIPTS],
   };
   if (query) {
     salesWhere.OR = [
@@ -116,7 +114,9 @@ export async function loadAccountingReceipts(accountId: string, filter: Receipts
     ];
   }
   if (range) salesWhere.invoiceDate = range;
-  if (payment !== "all") {
+  if (payment === "PAY_OFF") {
+    salesWhere.paymentMethod = "OTHER";
+  } else if (payment !== "all") {
     salesWhere.paymentMethod = payment as Prisma.EnumPaymentMethodFilter["equals"];
   }
 
@@ -129,12 +129,12 @@ export async function loadAccountingReceipts(accountId: string, filter: Receipts
     ];
   }
   if (range) purchaseWhere.invoiceDate = range;
-  if (payment !== "all") {
+  if (payment !== "all" && payment !== "PAY_OFF") {
     purchaseWhere.paymentMethod = payment as Prisma.EnumPaymentMethodFilter["equals"];
   }
 
   const showSales = kind !== "purchases";
-  const showPurchases = kind !== "sales";
+  const showPurchases = kind !== "sales" && payment !== "PAY_OFF";
 
   const [salesRaw, purchases] = await Promise.all([
     showSales
@@ -168,9 +168,17 @@ export async function loadAccountingReceipts(accountId: string, filter: Receipts
       : Promise.resolve([]),
   ]);
 
-  const sales = salesRaw.filter(
-    (r) => !isBalancePayOffReceipt(r.notes) && !r.details.some((d) => d.itemSku === "PAYOFF"),
-  );
+  const isPayOffInvoice = (r: (typeof salesRaw)[number]) =>
+    isBalancePayOffReceipt(r.notes) || r.details.some((d) => d.itemSku === "PAYOFF");
+
+  const sales =
+    payment === "PAY_OFF"
+      ? salesRaw.filter(isPayOffInvoice)
+      : payment === "OTHER"
+        ? salesRaw.filter((r) => !isPayOffInvoice(r))
+        : salesRaw;
+
+  const regularSales = sales.filter((r) => !isPayOffInvoice(r));
 
   const rows: ReceiptRow[] = [
     ...sales.map((r) => ({
@@ -181,7 +189,7 @@ export async function loadAccountingReceipts(accountId: string, filter: Receipts
       invoiceNumber: r.invoiceNumber,
       date: r.invoiceDate.toISOString(),
       party: r.customer?.name ?? "—",
-      type: r.isSubscription ? "Subscription" : "Sale",
+      type: isPayOffInvoice(r) ? "Pay Off" : r.isSubscription ? "Subscription" : "Sale",
       payment: formatPaymentMethod(r.paymentMethod, r.notes),
       total: Number(r.totalAmount),
     })),
@@ -199,11 +207,11 @@ export async function loadAccountingReceipts(accountId: string, filter: Receipts
     })),
   ].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
 
-  const salesTotal = sales.reduce((sum, r) => sum + Number(r.totalAmount), 0);
+  const salesTotal = regularSales.reduce((sum, r) => sum + Number(r.totalAmount), 0);
   const purchasesTotal = purchases.reduce((sum, p) => sum + Number(p.totalAmount), 0);
   const salesProfit = await computeSalesProfit(
     accountId,
-    sales.flatMap((r) =>
+    regularSales.flatMap((r) =>
       r.details.map((d) => ({
         id: d.id,
         itemId: d.itemId,
@@ -215,7 +223,7 @@ export async function loadAccountingReceipts(accountId: string, filter: Receipts
   );
 
   const breakdown = emptyBreakdown();
-  for (const r of sales) {
+  for (const r of regularSales) {
     const column = paymentColumn(r.paymentMethod);
     const invoiceTotal = Number(r.totalAmount);
     const lineSum = r.details.reduce((sum, d) => sum + Number(d.lineTotal), 0);

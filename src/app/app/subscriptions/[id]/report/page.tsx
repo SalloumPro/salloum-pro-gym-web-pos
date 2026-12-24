@@ -6,6 +6,7 @@ import { DataTable, Td, Tr } from "@/components/data-table";
 import { SummaryStrip } from "@/components/summary-strip";
 import { PrintButton } from "@/components/print-button";
 import { ReportPrintShell } from "@/components/report-print-chrome";
+import { IconArrowLeft } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/session";
@@ -165,7 +166,7 @@ export default async function SubscriptionPlanReportPage({
           <div className="flex flex-wrap gap-2 no-print">
             <PrintButton label="Export PDF" />
             <Link href={`/app/subscriptions/${plan.id}`}>
-              <Button variant="outline">Back to plan</Button>
+              <Button variant="outline" icon={<IconArrowLeft />}>Back to plan</Button>
             </Link>
           </div>
         }

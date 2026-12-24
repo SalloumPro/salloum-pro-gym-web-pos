@@ -47,6 +47,8 @@ export type RecentPurchase = {
   paymentMethod: string;
   totalAmount: number;
   supplierName: string | null;
+  /** Customer debt pay-off (a sales receipt); edited from the Home page. */
+  isPayOff?: boolean;
 };
 
 export type EditablePurchase = {
@@ -966,6 +968,10 @@ export function PurchaseCart({
                   type="button"
                   onClick={() => {
                     setShowReceiptsModal(false);
+                    if (p.isPayOff) {
+                      router.push(`/app/home?receipt=${p.id}`);
+                      return;
+                    }
                     router.replace(`${BASE_PATH}?limit=${receiptLimit}&receipt=${p.id}`);
                   }}
                   className={`flex w-full items-start justify-between gap-3 rounded-xl px-3 py-2.5 text-left transition ${
@@ -977,8 +983,9 @@ export function PurchaseCart({
                   <div className="min-w-0">
                     <p className="truncate text-sm font-medium">{p.invoiceNumber}</p>
                     <p className="truncate text-xs text-[var(--ink-muted)]">
-                      {p.supplierName ?? "No supplier"} · {formatDateTime(p.invoiceDate)} ·{" "}
-                      {formatPaymentMethod(p.paymentMethod)}
+                      {p.supplierName ?? (p.isPayOff ? "—" : "No supplier")} ·{" "}
+                      {formatDateTime(p.invoiceDate)} ·{" "}
+                      {p.isPayOff ? "Pay Off" : formatPaymentMethod(p.paymentMethod)}
                     </p>
                   </div>
                   <p className="shrink-0 text-sm font-semibold">{money(p.totalAmount)}</p>

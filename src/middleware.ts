@@ -8,9 +8,12 @@ export async function middleware(request: NextRequest) {
   const isProtected =
     pathname.startsWith("/app") || pathname.startsWith("/platform");
 
+  const forwardedProto = request.headers.get("x-forwarded-proto");
   const token = await getToken({
     req: request,
     secret: process.env.AUTH_SECRET,
+    secureCookie:
+      forwardedProto === "https" || request.nextUrl.protocol === "https:",
   });
 
   if (isProtected && !token) {

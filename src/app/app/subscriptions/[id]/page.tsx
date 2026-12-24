@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { PageHeader } from "@/components/page-header";
 import { DataTable, Td, Tr } from "@/components/data-table";
 import { SummaryStrip } from "@/components/summary-strip";
+import { IconArrowLeft, IconReport } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Input, Label, Select } from "@/components/ui/input";
 import { CategoryCombobox } from "@/components/category-combobox";
@@ -118,10 +119,10 @@ export default async function SubscriptionDetailPage({
         actions={
           <div className="flex flex-wrap gap-2">
             <Link href={`/app/subscriptions/${plan.id}/report`}>
-              <Button variant="secondary">Report</Button>
+              <Button variant="secondary" icon={<IconReport />}>Report</Button>
             </Link>
             <Link href="/app/subscriptions">
-              <Button variant="outline">Back</Button>
+              <Button variant="outline" icon={<IconArrowLeft />}>Back</Button>
             </Link>
             <DeleteSubscriptionButton id={plan.id} hasReceipts={salesCount > 0} />
           </div>

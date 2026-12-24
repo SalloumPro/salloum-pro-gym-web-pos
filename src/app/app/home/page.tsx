@@ -27,8 +27,7 @@ export default async function HomePage({
         where: {
           accountId,
           isDeleted: false,
-          // Cash / credit / wish sales only (pay-offs are stored as OTHER).
-          paymentMethod: { in: ["CASH", "CREDIT", "WISH"] },
+          paymentMethod: { in: ["CASH", "CREDIT", "WISH", "OTHER"] },
         },
         orderBy: { invoiceDate: "desc" },
         take: receiptLimit,

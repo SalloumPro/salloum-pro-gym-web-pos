@@ -3,7 +3,7 @@
 import { useMemo, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { createPortal } from "react-dom";
 import { DataTable, Td, Tr } from "@/components/data-table";
-import { IconEye, IconEyeOff } from "@/components/icons";
+import { IconEye, IconEyeOff, IconPlus } from "@/components/icons";
 import { HEADER_ACTIONS_SLOT_ID } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
@@ -163,12 +163,13 @@ export function UsersManager({
         ? createPortal(
             <Button
               type="button"
+              icon={<IconPlus />}
               onClick={() => {
                 clearSelection();
                 setAdding(true);
               }}
             >
-              + New user
+              New user
             </Button>,
             headerSlot,
           )

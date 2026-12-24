@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PageHeader } from "@/components/page-header";
 import { SummaryStrip } from "@/components/summary-strip";
+import { IconArrowLeft, IconReport } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Input, Label, TextArea } from "@/components/ui/input";
 import { CategoryCombobox } from "@/components/category-combobox";
@@ -107,10 +108,10 @@ export default async function ItemDetailPage({
         actions={
           <div className="flex flex-wrap gap-2">
             <Link href={`/app/items/${item.id}/report`}>
-              <Button variant="secondary">Report</Button>
+              <Button variant="secondary" icon={<IconReport />}>Report</Button>
             </Link>
             <Link href="/app/items">
-              <Button variant="outline">Back</Button>
+              <Button variant="outline" icon={<IconArrowLeft />}>Back</Button>
             </Link>
             {!hasRelatedReceipts ? <DeleteItemButton id={item.id} /> : null}
           </div>

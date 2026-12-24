@@ -76,6 +76,7 @@ export function ReceiptsFilterForm({
           <option value="CASH">Cash</option>
           <option value="CREDIT">Credit</option>
           <option value="WISH">Wish</option>
+          <option value="PAY_OFF">Pay Off</option>
           <option value="OTHER">Other</option>
         </Select>
         <Input ref={fromRef} name="from" type="date" defaultValue={from} aria-label="From date" />

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { IconDownload } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { exportReportElementToPdf } from "@/lib/export-report-pdf";
 
@@ -20,6 +21,7 @@ export function PrintButton({
       <Button
         type="button"
         variant="secondary"
+        icon={<IconDownload />}
         disabled={pending}
         onClick={() => {
           const report = document.querySelector(

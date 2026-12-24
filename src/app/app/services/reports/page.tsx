@@ -4,6 +4,7 @@ import { DataTable, Td, Tr } from "@/components/data-table";
 import { SummaryStrip } from "@/components/summary-strip";
 import { PrintButton } from "@/components/print-button";
 import { ReportPrintShell } from "@/components/report-print-chrome";
+import { IconArrowLeft } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/input";
 import { prisma } from "@/lib/prisma";
@@ -64,7 +65,7 @@ export default async function ServicesReportPage({
           <div className="flex flex-wrap gap-2 no-print">
             <PrintButton />
             <Link href="/app/services">
-              <Button variant="outline">Back</Button>
+              <Button variant="outline" icon={<IconArrowLeft />}>Back</Button>
             </Link>
           </div>
         }

@@ -1,8 +1,7 @@
 import { PageHeader } from "@/components/page-header";
-import { Button } from "@/components/ui/button";
 import { Input, Label, Select, TextArea } from "@/components/ui/input";
-import { saveStoreSettings } from "@/app/actions/settings";
 import { FeaturesForm } from "./features-form";
+import { StoreSettingsForm } from "./store-settings-form";
 import { UsersManager, type SettingsUserRow } from "./users-manager";
 import { prisma } from "@/lib/prisma";
 import { requirePermission } from "@/lib/session";
@@ -73,10 +72,7 @@ export default async function SettingsPage({
       />
 
       {active === "store" && (
-        <form
-          action={saveStoreSettings}
-          className="w-full space-y-4 rounded-xl border border-[var(--line)] bg-[var(--surface)] p-4 sm:rounded-2xl sm:p-6"
-        >
+        <StoreSettingsForm>
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
               <Label htmlFor="businessName">Sport Club Name</Label>
@@ -153,8 +149,7 @@ export default async function SettingsPage({
               </Select>
             </div>
           </div>
-          <Button type="submit">Save settings</Button>
-        </form>
+        </StoreSettingsForm>
       )}
 
       {active === "features" && (

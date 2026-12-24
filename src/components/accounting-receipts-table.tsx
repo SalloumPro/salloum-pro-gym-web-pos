@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { deleteSalesAction } from "@/app/actions/sales";
 import { deletePurchasesAction } from "@/app/actions/accounting";
+import { IconTrash } from "@/components/icons";
 import { HEADER_ACTIONS_SLOT_ID } from "@/components/page-header";
 import { SortIndicator, TablePager } from "@/components/table-pager";
 import { Button } from "@/components/ui/button";
@@ -145,8 +146,17 @@ export function AccountingReceiptsTable({
               variant="danger"
               disabled={pending}
               onClick={deleteSelected}
+              title={`Delete ${selected.size} selected`}
+              className="max-sm:px-3"
             >
-              {pending ? "Deleting…" : `Delete (${selected.size})`}
+              <IconTrash className="h-4 w-4" />
+              {pending ? (
+                <span className="max-sm:sr-only">Deleting…</span>
+              ) : (
+                <span>
+                  <span className="max-sm:sr-only">Delete </span>({selected.size})
+                </span>
+              )}
             </Button>,
             headerSlot,
           )

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { PageHeader } from "@/components/page-header";
+import { IconArrowLeft } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { CustomerFormFields } from "@/components/customer-form-fields";
 import {
@@ -66,7 +67,7 @@ export function CustomerProfileView({
               receiptsSort={receiptsSort}
             />
             <Link href="/app/customers">
-              <Button variant="outline">Back</Button>
+              <Button variant="outline" icon={<IconArrowLeft />}>Back</Button>
             </Link>
             <DeleteCustomerButton id={customer.id} hasReceipts={receiptCount > 0} />
           </div>

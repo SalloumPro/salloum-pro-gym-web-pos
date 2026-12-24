@@ -441,6 +441,62 @@ select {
   font-size: 20px !important;
 }
 
+/* Phones: keep report tables at a readable width and scroll sideways instead of
+   squeezing every column into the viewport. Print/PDF export keep the fitted layout. */
+@media screen and (max-width: 767px) {
+  body:not(.exporting-pdf) .report-print-document table {
+    width: max-content;
+    min-width: 100% !important;
+    table-layout: auto;
+  }
+
+  body:not(.exporting-pdf) .report-print-document th,
+  body:not(.exporting-pdf) .report-print-document td {
+    white-space: nowrap !important;
+    overflow-wrap: normal;
+    word-break: normal;
+  }
+
+  body:not(.exporting-pdf) .report-print-document td[class*="max-w-"] {
+    min-width: 12rem;
+    white-space: normal !important;
+  }
+
+  body:not(.exporting-pdf) .report-print-document .report-analysis-wrap {
+    overflow-x: auto;
+  }
+}
+
+/* Mobile header "more actions" dropdown: show actions as full-width labelled rows. */
+@media screen and (max-width: 639px) {
+  [data-header-menu] div {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    align-items: stretch;
+  }
+
+  [data-header-menu] a {
+    display: block;
+  }
+
+  [data-header-menu] button {
+    width: 100%;
+    justify-content: flex-start;
+    padding-inline: 0.75rem;
+  }
+
+  [data-header-menu] .max-sm\:sr-only {
+    position: static;
+    width: auto;
+    height: auto;
+    margin: 0;
+    overflow: visible;
+    clip: auto;
+    clip-path: none;
+    white-space: nowrap;
+  }
+}
+
 @media print {
   body {
     background: white !important;

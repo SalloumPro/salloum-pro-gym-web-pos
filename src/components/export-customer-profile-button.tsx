@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { IconReport } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import type {
   ReceiptSortKey,
@@ -20,7 +21,7 @@ export function ExportCustomerProfileButton({
 
   return (
     <Link href={href}>
-      <Button type="button" variant="secondary">
+      <Button type="button" variant="secondary" icon={<IconReport />}>
         Report
       </Button>
     </Link>

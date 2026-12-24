@@ -1,6 +1,7 @@
 "use client";
 
 import { useTransition } from "react";
+import { IconTrash } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 
 export function ConfirmDeleteButton({
@@ -18,7 +19,8 @@ export function ConfirmDeleteButton({
     <Button
       type="button"
       variant="danger"
-      className="!min-h-8 px-2.5 py-1 text-xs"
+      icon={<IconTrash />}
+      className="!min-h-8 px-2.5 py-1 text-xs max-sm:min-w-8"
       disabled={pending}
       onClick={() => {
         if (!window.confirm(confirmMessage)) return;

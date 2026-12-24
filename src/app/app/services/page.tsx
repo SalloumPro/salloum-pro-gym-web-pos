@@ -4,6 +4,7 @@ import { DataTable, Td, Tr } from "@/components/data-table";
 import { SummaryStrip } from "@/components/summary-strip";
 import { CategoryCombobox } from "@/components/category-combobox";
 import { FormDialog } from "@/components/form-dialog";
+import { IconReport } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Input, Label, Select } from "@/components/ui/input";
 import { createService } from "@/app/actions/catalog";
@@ -60,7 +61,7 @@ export default async function ServicesPage({
         actions={
           <>
             <Link href="/app/services/reports">
-              <Button variant="secondary">Reports</Button>
+              <Button variant="secondary" icon={<IconReport />}>Reports</Button>
             </Link>
             <NewServiceDialog categoryNames={categoryNames} />
           </>

@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { PageHeader } from "@/components/page-header";
 import { DataTable, Td, Tr } from "@/components/data-table";
 import { SummaryStrip } from "@/components/summary-strip";
+import { IconArrowLeft } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Input, Label, TextArea } from "@/components/ui/input";
 import { SupplierEditForm } from "@/components/accounting-edit-form";
@@ -53,7 +54,7 @@ export default async function SupplierDetailPage({
         actions={
           <div className="flex flex-wrap gap-2">
             <Link href="/app/accounting?tab=suppliers">
-              <Button variant="outline">Back</Button>
+              <Button variant="outline" icon={<IconArrowLeft />}>Back</Button>
             </Link>
             {purchaseCount === 0 ? <DeleteSupplierButton id={supplier.id} /> : null}
           </div>

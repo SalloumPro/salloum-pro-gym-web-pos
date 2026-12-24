@@ -207,8 +207,8 @@ export function FeaturesForm({ initial }: { initial: FeaturesFormValues }) {
               defaultValue={initial.homeDefaultTab}
             >
               <option value="items">Items</option>
-              <option value="services">Services</option>
               <option value="subscriptions">Subscriptions</option>
+              <option value="services">Services</option>
               <option value="other">Other</option>
             </Select>
           </div>

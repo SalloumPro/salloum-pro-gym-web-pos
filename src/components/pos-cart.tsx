@@ -1,10 +1,18 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { createCustomerQuick } from "@/app/actions/customers";
 import { ExpiringMemberships, type MembershipRow } from "@/components/expiring-memberships";
-import { IconPulse, IconReceipt } from "@/components/icons";
+import {
+  IconBox,
+  IconClose,
+  IconDumbbell,
+  IconPulse,
+  IconReceipt,
+  IconTag,
+  IconTrash,
+} from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Input, Label, Select, TextArea } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
@@ -138,11 +146,13 @@ export function PosCart({
   const [showReceiptsModal, setShowReceiptsModal] = useState(false);
   const [showExpiringModal, setShowExpiringModal] = useState(false);
   const visibleTabs = useMemo(() => {
-    const list: Array<[CartLineKind, string]> = [];
-    if (showItems) list.push(["item", "Items"]);
-    if (showServices) list.push(["service", "Services"]);
-    if (showSubscriptions) list.push(["subscription", "Subscriptions"]);
-    list.push(["other", "Other"]);
+    const list: Array<[CartLineKind, string, ReactNode]> = [];
+    if (showItems) list.push(["item", "Items", <IconBox key="item" />]);
+    if (showSubscriptions) {
+      list.push(["subscription", "Subscriptions", <IconPulse key="subscription" />]);
+    }
+    if (showServices) list.push(["service", "Services", <IconDumbbell key="service" />]);
+    list.push(["other", "Other", <IconTag key="other" />]);
     return list;
   }, [showItems, showServices, showSubscriptions]);
 
@@ -604,6 +614,7 @@ export function PosCart({
                 <Button
                   type="button"
                   variant="outline"
+                  icon={<IconClose />}
                   onClick={() => {
                     resetForm();
                     router.replace(`/app/home?limit=${receiptLimit}`);
@@ -614,6 +625,7 @@ export function PosCart({
                 <Button
                   type="button"
                   variant="outline"
+                  icon={<IconTrash />}
                   className="border-rose-300 text-rose-700 hover:bg-rose-50"
                   disabled={pending}
                   onClick={() => {
@@ -661,7 +673,7 @@ export function PosCart({
         </div>
 
         <div className="mt-4 grid flex-1 gap-4 lg:grid-cols-[1.1fr_0.9fr]">
-          <div className="space-y-3">
+          <div className="min-w-0 space-y-3">
             {showCustomers ? (
               <div>
                 <div className="mb-1.5 flex items-center justify-between gap-2">
@@ -954,18 +966,19 @@ export function PosCart({
             </Button>
           </div>
 
-          <div className="flex flex-col rounded-xl border border-[var(--line)] bg-[var(--surface-2)] p-3">
+          <div className="flex min-w-0 flex-col rounded-xl border border-[var(--line)] bg-[var(--surface-2)] p-3">
             <div className="mb-3 grid gap-3 border-b border-[var(--line)] pb-3 sm:grid-cols-2">
-              <div>
+              <div className="min-w-0">
                 <Label htmlFor="pos-datetime">Sale date & time</Label>
                 <Input
                   id="pos-datetime"
                   type="datetime-local"
                   value={invoiceDateTime}
                   onChange={(e) => setInvoiceDateTime(e.target.value)}
+                  className="block min-w-0 max-w-full appearance-none [&::-webkit-date-and-time-value]:text-left"
                 />
               </div>
-              <div>
+              <div className="min-w-0">
                 <Label htmlFor="pos-pay">Payment</Label>
                 <Select
                   id="pos-pay"

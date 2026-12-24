@@ -2,6 +2,7 @@
 
 import { useId, useState, type ReactNode } from "react";
 import { unstable_rethrow, useRouter } from "next/navigation";
+import { IconPlus } from "@/components/icons";
 import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
 
@@ -13,6 +14,7 @@ export function FormDialog({
   title,
   description,
   triggerLabel,
+  triggerIcon,
   triggerVariant = "primary",
   hideTrigger,
   defaultOpen = false,
@@ -26,6 +28,8 @@ export function FormDialog({
   title: string;
   description?: string;
   triggerLabel?: ReactNode;
+  /** Defaults to a plus icon for "+ …" labels; icon-only on mobile. */
+  triggerIcon?: ReactNode;
   triggerVariant?: "primary" | "secondary" | "outline" | "ghost";
   hideTrigger?: boolean;
   defaultOpen?: boolean;
@@ -65,11 +69,16 @@ export function FormDialog({
     }
   }
 
+  const rawLabel = triggerLabel ?? title;
+  const isAddLabel = typeof rawLabel === "string" && rawLabel.startsWith("+");
+  const label = isAddLabel ? rawLabel.replace(/^\+\s*/, "") : rawLabel;
+  const icon = triggerIcon ?? (isAddLabel ? <IconPlus /> : undefined);
+
   return (
     <>
       {hideTrigger ? null : (
-        <Button type="button" variant={triggerVariant} onClick={() => setOpen(true)}>
-          {triggerLabel ?? title}
+        <Button type="button" variant={triggerVariant} icon={icon} onClick={() => setOpen(true)}>
+          {label}
         </Button>
       )}
       <Modal

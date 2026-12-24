@@ -403,11 +403,13 @@ function AppTopHeader({
         </button>
 
         <div className="min-w-0 flex-1">
-          <h2 className="truncate font-[family-name:var(--font-display)] text-lg font-semibold tracking-tight text-[var(--ink)] sm:text-2xl">
+          <h2 className="line-clamp-2 break-words font-[family-name:var(--font-display)] text-lg font-semibold leading-tight tracking-tight text-[var(--ink)] sm:truncate sm:text-2xl">
             {heading}
           </h2>
           {description ? (
-            <p className="mt-0.5 line-clamp-2 text-sm text-[var(--ink-muted)]">{description}</p>
+            <p className="mt-0.5 line-clamp-1 text-sm text-[var(--ink-muted)] sm:line-clamp-2">
+              {description}
+            </p>
           ) : null}
         </div>
 
@@ -418,7 +420,7 @@ function AppTopHeader({
             onClick={() => palette?.open()}
             aria-label="Quick search"
             title="Quick search (Ctrl K)"
-            className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--line)] bg-[var(--surface)]/70 text-[var(--ink)] transition hover:border-[var(--brand)]/50 hover:text-[var(--brand)]"
+            className="hidden h-10 w-10 items-center justify-center rounded-xl border border-[var(--line)] bg-[var(--surface)]/70 text-[var(--ink)] transition hover:border-[var(--brand)]/50 hover:text-[var(--brand)] sm:inline-flex"
           >
             <IconSearch className="h-5 w-5" />
           </button>

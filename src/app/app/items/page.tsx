@@ -4,6 +4,7 @@ import { DataTable, Td, Tr } from "@/components/data-table";
 import { SummaryStrip } from "@/components/summary-strip";
 import { CategoryCombobox } from "@/components/category-combobox";
 import { FormDialog } from "@/components/form-dialog";
+import { IconReport } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Input, Label, Select, TextArea } from "@/components/ui/input";
 import { createItem } from "@/app/actions/catalog";
@@ -104,7 +105,7 @@ export default async function ItemsPage({
         actions={
           <>
             <Link href="/app/items/reports">
-              <Button variant="secondary">Reports</Button>
+              <Button variant="secondary" icon={<IconReport />}>Reports</Button>
             </Link>
             <NewItemDialog categoryNames={categoryNames} />
           </>

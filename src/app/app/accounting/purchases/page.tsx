@@ -6,6 +6,7 @@ import { requirePermission } from "@/lib/session";
 import { PERMISSIONS } from "@/lib/permissions";
 
 const RECEIPT_LIMITS = new Set([10, 20, 30, 50, 100]);
+const BALANCE_PAYOFF_NOTES = "Balance pay off";
 
 export default async function PurchasesPage({
   searchParams,
@@ -19,13 +20,33 @@ export default async function PurchasesPage({
   const receiptLimit = RECEIPT_LIMITS.has(parsedLimit) ? parsedLimit : 20;
   const receiptId = (sp.receipt ?? "").trim();
 
-  const [features, recentPurchases, suppliers, items, editingInvoice] = await Promise.all([
+  const [
+    features,
+    recentPurchases,
+    recentPayOffs,
+    suppliers,
+    items,
+    editingInvoice,
+  ] = await Promise.all([
     getAccountFeatures(accountId),
     prisma.purchaseInvoice.findMany({
       where: { accountId, isDeleted: false },
       orderBy: { invoiceDate: "desc" },
       take: receiptLimit,
       include: { supplier: { select: { name: true } } },
+    }),
+    prisma.salesInvoice.findMany({
+      where: {
+        accountId,
+        isDeleted: false,
+        OR: [
+          { notes: BALANCE_PAYOFF_NOTES },
+          { details: { some: { itemSku: "PAYOFF", isDeleted: false } } },
+        ],
+      },
+      orderBy: { invoiceDate: "desc" },
+      take: receiptLimit,
+      include: { customer: { select: { name: true } } },
     }),
     prisma.supplier.findMany({
       where: { accountId, isDeleted: false, isActive: true },
@@ -48,7 +69,10 @@ export default async function PurchasesPage({
       ? prisma.purchaseInvoice.findFirst({
           where: { id: receiptId, accountId, isDeleted: false },
           include: {
-            details: { where: { isDeleted: false }, orderBy: { lineNumber: "asc" } },
+            details: {
+              where: { isDeleted: false },
+              orderBy: { lineNumber: "asc" },
+            },
           },
         })
       : Promise.resolve(null),
@@ -93,14 +117,27 @@ export default async function PurchasesPage({
             ),
           ],
         }))}
-        recentReceipts={recentPurchases.map((p) => ({
-          id: p.id,
-          invoiceNumber: p.invoiceNumber,
-          invoiceDate: p.invoiceDate.toISOString(),
-          paymentMethod: p.paymentMethod,
-          totalAmount: Number(p.totalAmount),
-          supplierName: p.supplier?.name ?? null,
-        }))}
+        recentReceipts={[
+          ...recentPurchases.map((p) => ({
+            id: p.id,
+            invoiceNumber: p.invoiceNumber,
+            invoiceDate: p.invoiceDate.toISOString(),
+            paymentMethod: p.paymentMethod,
+            totalAmount: Number(p.totalAmount),
+            supplierName: p.supplier?.name ?? null,
+          })),
+          ...recentPayOffs.map((s) => ({
+            id: s.id,
+            invoiceNumber: s.invoiceNumber,
+            invoiceDate: s.invoiceDate.toISOString(),
+            paymentMethod: s.paymentMethod,
+            totalAmount: Number(s.totalAmount),
+            supplierName: s.customer?.name ?? null,
+            isPayOff: true,
+          })),
+        ]
+          .sort((a, b) => b.invoiceDate.localeCompare(a.invoiceDate))
+          .slice(0, receiptLimit)}
         receiptLimit={receiptLimit}
         editingReceipt={editingReceipt}
         currencyCode={features.currencyCode}

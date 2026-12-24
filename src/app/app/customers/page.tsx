@@ -2,6 +2,7 @@ import Link from "next/link";
 import { PageHeader } from "@/components/page-header";
 import { DataTable, Td, Tr } from "@/components/data-table";
 import { SummaryStrip } from "@/components/summary-strip";
+import { IconReport } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Input, Label, Select } from "@/components/ui/input";
 import { createCustomer, updateCustomer } from "@/app/actions/customers";
@@ -140,7 +141,7 @@ export default async function CustomersPage({
         actions={
           <>
             <Link href="/app/customers/reports">
-              <Button variant="secondary">Reports</Button>
+              <Button variant="secondary" icon={<IconReport />}>Reports</Button>
             </Link>
             <FormDialog
               title="New customer"

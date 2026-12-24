@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { PageHeader } from "@/components/page-header";
 import { DataTable, Td, Tr } from "@/components/data-table";
 import { SummaryStrip } from "@/components/summary-strip";
+import { IconArrowLeft, IconBuilding } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { DeletePurchaseButton } from "../../delete-buttons";
 import { prisma } from "@/lib/prisma";
@@ -50,11 +51,11 @@ export default async function PurchaseDetailPage({
           <div className="flex flex-wrap gap-2">
             {purchase.supplier ? (
               <Link href={`/app/accounting/suppliers/${purchase.supplier.id}`}>
-                <Button variant="secondary">Supplier</Button>
+                <Button variant="secondary" icon={<IconBuilding />}>Supplier</Button>
               </Link>
             ) : null}
             <Link href="/app/accounting/purchases">
-              <Button variant="outline">Back</Button>
+              <Button variant="outline" icon={<IconArrowLeft />}>Back</Button>
             </Link>
             <DeletePurchaseButton id={purchase.id} />
           </div>
